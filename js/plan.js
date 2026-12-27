@@ -25,7 +25,7 @@ export function createPlan(host, onTyped) {
   let from = null, path = null, cur = null, typed = ''; // lukisan dinding: titik terakhir, laluan, penunjuk, panjang ditaip
   let layer = null; // lapisan wiring; semasa alat Wiring dipilih ia menerima penunjuk dahulu
   const wiring = () => app.tool === 'wiring' ? layer : null;
-  let rested = null, lastMove = 0, lastTap = { time: 0, x: 0, y: 0 };
+  let rested = null, square = null, lastMove = 0, lastTap = { time: 0, x: 0, y: 0 };
 
   /* ---------- paparan ---------- */
   function toPlan(x, y) {
@@ -84,7 +84,7 @@ export function createPlan(host, onTyped) {
   }
   // hover = tetikus masih di situ; kalau tidak, arah seterusnya perlu diandaikan.
   function putPoint(q, len, hover) {
-    rested = null;
+    rested = square = null;
     if (!from) { from = q; path = M.pathStart(app.p, q); }
     else if (len || M.dist(from, q) >= 100) drawTo(q, len);
     if (!hover) cur = from && ahead(from, path);
@@ -98,7 +98,7 @@ export function createPlan(host, onTyped) {
   }
   function stop() {
     lastTap.time = 0;
-    from = path = cur = rested = null;
+    from = path = cur = rested = square = null;
     type('');
     render();
   }
@@ -192,13 +192,15 @@ export function createPlan(host, onTyped) {
     },
     item: (e, q) => dragItem(act.id, q[0] + act.off[0], q[1] + act.off[1], e.altKey, [...act.off, act.rot]),
     rot(e, q) {
-      const it = itemById(act.id), snap = e.altKey ? 1 : 15, turn = Math.atan2(q[0] - it.x, it.y - q[1]) * 180 / Math.PI;
+      const it = itemById(act.id);
+      if (!it) return; // dibuang atau diundur semasa dipusing
+      const snap = e.altKey ? 1 : 15, turn = Math.atan2(q[0] - it.x, it.y - q[1]) * 180 / Math.PI;
       it.rot = (Math.round(turn / snap) * snap + 360) % 360;
       live();
     },
     open(e, q) {
       const o = app.p.openings.find(i => i.id === act.id), near = wallNear(q);
-      if (near) {
+      if (o && near) {
         Object.assign(o, { wall: near.w.id, w: act.w, pos: step(near.u + (near.w.id === act.wall ? act.off : 0)) });
         M.clampOpening(app.p, o);
       }
@@ -220,6 +222,8 @@ export function createPlan(host, onTyped) {
     if (e.timeStamp - lastMove > 200) rested = cur; // penunjuk sempat berhenti di sini
     lastMove = e.timeStamp;
     cur = snapPoint(app.p, q, view.s, from, e.altKey);
+    const lined = from && cur.some((v, i) => Math.abs(v - from[i]) < 1);
+    if (lined && M.dist(cur, from) > 100) square = cur; // arah lurus terakhir yang ditunjuk
     if (!act) render();
   }
   function startDrag(e) {
@@ -269,8 +273,8 @@ export function createPlan(host, onTyped) {
   });
   svg.addEventListener('pointerleave', () => wiring()?.leave());
   svg.addEventListener('pointerleave', e => { // tetikus menuju ke kotak panjang: kekalkan arah terakhir yang ditunjuk
-    if (e.pointerType !== 'mouse' || act || !from || !rested || M.dist(rested, from) <= 100) return;
-    cur = rested;
+    if (e.pointerType !== 'mouse' || act || !from) return;
+    cur = rested && M.dist(rested, from) > 100 ? rested : square || ahead(from, path);
     render();
   });
   svg.addEventListener('wheel', e => {

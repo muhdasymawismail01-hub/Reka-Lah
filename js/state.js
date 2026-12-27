@@ -11,14 +11,17 @@ export const app = {
   p: null, sel: null, tool: 'pilih', view: 'pelan', issues: [], plan: null, view3d: null,
   refresh() {}, paint() {}, selected() {}, toolChanged() {},
 };
-let past = [], future = [], saved = '', warned = false, queued = false, nudged = false;
+let past = [], future = [], saved = '', warned = false, unsaved = false, queued = false, nudged = false;
 
 export const savedText = () => saved;
 export const canUndo = () => past.length > 0;
 export const canRedo = () => future.length > 0;
 
+export const isUnsaved = () => unsaved;
 function persist() {
-  if (store.writeProject(app.p.id, saved) || warned) return;
+  unsaved = !store.writeProject(app.p.id, saved);
+  document.body.classList.toggle('unsaved', unsaved);
+  if (!unsaved || warned) return;
   warned = true;
   say(t('Simpanan automatik tak tersedia di sini. Simpan fail projek dari menu Projek.'), 6000);
 }

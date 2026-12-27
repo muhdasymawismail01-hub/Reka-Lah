@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <title>Studio interior 3D</title>
-<meta name="claude:search" content="Interior design app in Malay and English for drawing a floor plan in millimetres, placing furniture and built-in cabinets, and viewing the rooms in 3D. Has orbit and walk-through views, day and night light, a client presentation mode, and dimensioned A3 workshop drawings with wall elevations and cabinet details. White panels with an aubergine top bar and tape-measure yellow accents. Similar to a room planner or home design tool.">
+<meta name="claude:search" content="Interior design app in Malay and English for drawing a floor plan in millimetres, placing furniture and built-in cabinets, and viewing the rooms in 3D. Has orbit and walk-through views, day and night light, a realistic render, a client presentation mode, wiring plans with conduit routes for an electrician, and dimensioned A3 workshop drawings with wall elevations and cabinet details. White panels with an aubergine top bar and tape-measure yellow accents. Similar to a room planner or home design tool.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="wiring.css">
+<link rel="stylesheet" href="guide.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <header id="top">
-  <button id="projBtn" title="Buka, simpan atau tukar projek" data-t-title="Buka, simpan atau tukar projek"><b id="projName">Studio interior 3D</b><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
+  <button id="projBtn" title="Buka, simpan atau tukar projek" data-t-title="Buka, simpan atau tukar projek"><b id="projName">Studio interior 3D</b><em data-t="Tidak disimpan">Tidak disimpan</em><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
   <nav role="tablist" aria-label="Paparan" data-t-label="Paparan">
     <button role="tab" data-view="pelan" data-t="Pelan">Pelan</button><button role="tab" data-view="3d">3D</button><button role="tab" data-view="lukisan"><span data-t="Lukisan">Lukisan</span><span class="wide" data-t=" tukang"> tukang</span></button>
   </nav>
   <div class="acts">
     <button class="ic" id="undo" aria-label="Undur" title="Undur (Ctrl+Z)" data-t-label="Undur" data-t-title="Undur (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a5 5 0 010 10H8"/></svg></button>
     <button class="ic" id="redo" aria-label="Buat semula" title="Buat semula (Ctrl+Y)" data-t-label="Buat semula" data-t-title="Buat semula (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a5 5 0 000 10h4"/></svg></button>
+    <button class="ic" data-help aria-label="Bantuan" title="Bantuan" data-t-label="Bantuan" data-t-title="Bantuan">?</button>
     <button id="lang" aria-label="Bahasa / Language" title="Bahasa / Language"><span data-l="ms" class="on">BM</span><span data-l="en">EN</span></button>
     <button id="present" class="go" data-t="Bentang">Bentang</button>
     <claude-share></claude-share>
@@ -35,7 +37,7 @@
   </section>
   <aside id="props" aria-label="Sifat" data-t-label="Sifat"></aside>
 </main>
-<footer id="dock"><button data-sheet="cat" data-t="Katalog">Katalog</button><button data-sheet="props" data-t="Sifat">Sifat</button></footer>
+<footer id="dock"><button data-sheet="cat" data-t="Katalog">Katalog</button><button data-sheet="props" data-t="Sifat">Sifat</button><button data-help aria-label="Bantuan" data-t-label="Bantuan">?</button></footer>
 <dialog id="dlg"></dialog>
 <script type="module">
   import('./js/app.js').catch(e => { document.getElementById('load').textContent = 'App gagal dimuatkan. Muat semula halaman ini. (' + e.message + ')'; });

@@ -22,7 +22,7 @@ const TOOLS = {
   '3d'() {
     const mode = (id, label) => button(id, label, app.view3d?.mode === id ? 'on' : '');
     return mode('orbit', t('Dari luar')) + mode('jalan', t('Jalan dalam')) + DIVIDER
-      + button('light', lightLabel()) + button('cam', t('Simpan sudut')) + button('photo', t('Simpan gambar'))
+      + button('light', lightLabel()) + button('cam', t('Simpan sudut')) + button('photo', t('Simpan gambar')) + button('render', t('Render realistik'))
       + (hasWiring() ? button('xray', t('X-ray wiring'), xrayShown() ? 'on' : '') : '');
   },
   lukisan: () => button('pdf', t('Muat turun PDF (A3)')),

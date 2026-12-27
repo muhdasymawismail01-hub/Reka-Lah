@@ -137,7 +137,7 @@ export function createView(host, hooks) {
   return {
     update(project, id) {
       p = project; sel = id; house.update(p); updateItems(); light(); wake();
-      if (framed === p.id) return;
+      if (framed === p.id || !p.walls.length) return; // projek kosong: bingkaikan selepas ada dinding
       framed = p.id; size(); rig.setMode('orbit', true); rig.frame();
     },
     setMode: rig.setMode, frame: rig.frame, getCam: rig.getCam, goCam: rig.goCam, get mode() { return rig.mode; },

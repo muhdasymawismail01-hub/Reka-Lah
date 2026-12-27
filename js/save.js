@@ -18,7 +18,7 @@ async function saveInClaude(filename, blob) {
     say(e?.code === 'declined' ? t('Simpanan dibatalkan.') : t('Fail tak dapat disimpan: {0}', reason), 6000);
   }
 }
-async function saveFile(name, data, type) {
+export async function saveFile(name, data, type) {
   const filename = name.replace(/[^\w .()-]+/g, '-'), blob = data instanceof Blob ? data : new Blob([data], { type });
   if (window.claude?.use) return saveInClaude(filename, blob);
   const a = document.createElement('a');
@@ -36,7 +36,15 @@ const loadScript = src => new Promise((ok, fail) => {
   s.onerror = () => fail(new Error(t('gagal memuat {0}', src)));
   document.head.append(s);
 });
-export async function savePDF() {
+let busy = false; // klik berulang tidak memuat turun fail berulang
+async function once(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); } finally { busy = false; }
+}
+export const savePDF = () => once(makePDF);
+export const savePhoto = () => once(makePhoto);
+async function makePDF() {
   const S = currentSheets();
   if (!S.length) return say(t('Lukis bilik dahulu.'));
   try {
@@ -44,7 +52,7 @@ export async function savePDF() {
     await saveFile(t('{0} - lukisan.pdf', nameOf(app.p.name)), toPDF(S, window.jspdf.jsPDF).output('blob'));
   } catch (e) { say(t('PDF gagal: {0}', e.message), 6000); }
 }
-export async function savePhoto() {
+async function makePhoto() {
   try { await saveFile(nameOf(app.p.name) + ' - 3D.png', await app.view3d.photo()); } catch (e) { say(e.message); }
 }
 export const saveProject = () => saveFile(nameOf(app.p.name) + '.json', JSON.stringify(app.p, null, 1), 'application/json');

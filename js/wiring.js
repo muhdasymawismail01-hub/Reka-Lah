@@ -1,11 +1,14 @@
 // Pelan wiring: titik elektrik, laluan konduit, semakan dan jadual. Fail ini tulen (tiada DOM / three.js).
 // Laluan sentiasa mendatar pada SATU aras dekat siling, kemudian menegak ke titik – sesiapa boleh agak di mana paip sebelum menebuk.
 // Bukan di sini: saiz kabel, rating MCB, kiraan beban, pematuhan. Itu keputusan wireman berdaftar.
-import { uid, dist, wallLen, wallDir, rooms, allFaces, inside, faceItems, openingsOnFace, wallGaps, corners } from './model.js';
+import { uid, dist, inside, sub, dot, cross } from './geometry.js';
+import { wallLen, wallDir, openingsOnFace } from './walls.js';
+import { rooms, allFaces } from './rooms.js';
+import { faceItems, wallGaps, corners } from './items.js';
 import { defOf } from './catalog.js';
 import { t, addEN } from './i18n.js';
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1], cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+
 const same = (a, b) => Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1, clampN = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
 
 /* ---------- jenis titik ---------- */

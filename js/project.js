@@ -71,7 +71,8 @@ const readCam = (c, id) => ({
   ...(Number.isFinite(c.aspect) && { aspect: num(c.aspect, 1.5, .3, 4) }),
 });
 
-export function parseProject(text) {
+// report.lost = bilangan dinding, bukaan dan barang yang tidak dapat dibaca.
+export function parseProject(text, report = {}) {
   let o;
   try { o = JSON.parse(text); } catch { /* disemak di bawah */ }
   if (o?.v !== 1 || !Array.isArray(o.walls) || !Array.isArray(o.items)) throw new Error(t('Fail ini bukan fail projek.'));
@@ -91,6 +92,7 @@ export function parseProject(text) {
   p.rooms = list(o.rooms).map(readRoom);
   p.cams = list(o.cams).map(c => readCam(c, id));
   p.openings.forEach(q => clampOpening(p, q));
+  report.lost = ['walls', 'openings', 'items'].reduce((n, k) => n + (o[k]?.length || 0) - p[k].length, 0);
   const elec = parseElec(o.elec, p);
   if (elec) p.elec = elec;
   return p;

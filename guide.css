@@ -1,0 +1,27 @@
+/* Panduan pengguna baru dan dialog bantuan. Lapisan tidak menghalang app: hanya kad menerima sentuhan. */
+.guide{position:fixed;inset:0;z-index:15;pointer-events:none}
+.guide-ring{position:fixed;top:0;left:0;border-radius:11px;border:3px solid var(--tape);box-shadow:0 0 0 2px #3b2045,inset 0 0 0 1px #3b2045}
+.guide-card{position:fixed;top:0;left:0;width:min(308px,calc(100vw - 24px));padding:14px 16px;pointer-events:auto;
+  background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 8px 34px #1a0a2055,0 0 0 1px var(--edge)}
+.guide-card small{color:var(--mute);font-size:13px}
+.guide-card h2{margin:2px 0 6px;font-size:18px;line-height:1.25}
+.guide-card p{margin:0 0 8px}
+.guide-acts{display:flex;gap:7px;margin-top:12px}.guide-acts i{flex:1}
+.guide-acts [data-guide=skip]{background:none;padding-left:0;color:var(--mute)}
+body.show .guide{display:none}
+
+.help h2{outline:0}
+.help details{border-bottom:1px solid var(--line)}
+.help summary{padding:11px 2px;font-weight:600;cursor:pointer}
+.help details p{margin:0 0 14px;padding:0 2px 0 18px}
+.help dl{margin:0}.help dl div{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr);gap:12px;padding:6px 2px}
+.help dd{margin:0}
+.help kbd{font:inherit;font-size:14px;font-weight:600;background:var(--soft);border-radius:5px;padding:2px 7px}
+.help .row{margin:20px 0 0}
+
+/* skrin sempit: butang bantuan di bar bawah supaya nama projek di atas kekal boleh dibaca */
+#dock [data-help]{flex:0 0 52px}
+@media(max-width:960px){#top [data-help]{display:none}}
+@media(max-width:960px) and (hover:none){.help .keys{display:none}}
+@media(prefers-reduced-motion:no-preference){.guide-card,.guide-ring{transition:translate .18s ease-out}}
+@media(max-width:380px){.help dl div{grid-template-columns:1fr;gap:2px}}

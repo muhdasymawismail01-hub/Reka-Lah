@@ -48,5 +48,9 @@ addEN({
   'Simpan fail projek untuk salinan selamat, atau untuk buka di komputer lain.': 'Save a project file as a backup, or to open on another computer.',
   'Pasti buang?': 'Really delete?', 'Projek dibuka.': 'Project opened.', 'Semua kategori': 'All categories',
   'Tiada perabot dengan nama itu.': 'No furniture with that name.',
+  'Render realistik': 'Realistic render', 'Tidak disimpan': 'Not saved',
+  'Projek ini belum disimpan. Tekan lagi untuk teruskan.': 'This project is not saved. Press again to continue.',
+  'Projek dibuka, tetapi {0} bahagian dalam fail ini rosak dan tidak dapat dibaca. Semak sebelum guna.':
+    'Project opened, but {0} parts of this file are damaged and could not be read. Check it before use.',
   'Wiring': 'Wiring', 'X-ray wiring': 'X-ray wiring', 'Klik tempat untuk letak: {0}': 'Click where to place: {0}',
 });

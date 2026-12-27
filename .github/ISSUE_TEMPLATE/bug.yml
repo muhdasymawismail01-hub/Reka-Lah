@@ -1,0 +1,44 @@
+name: "Masalah / Bug"
+description: "Ada sesuatu yang rosak atau tak betul. / Something is broken or wrong."
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Jangan letak data pelanggan.** Halaman ini boleh dibaca oleh sesiapa sahaja. Jangan tulis atau muat naik nama, nombor telefon, alamat, fail projek, pelan atau gambar rumah pelanggan.
+
+        **Do not post client data.** Anyone can read this page. Do not write or upload names, phone numbers, addresses, project files, plans or photos of a client's home.
+  - type: textarea
+    id: what
+    attributes:
+      label: "Apa yang berlaku? / What happened?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Langkah untuk ulang / Steps to repeat it"
+      placeholder: |
+        1. Buka ... / Open ...
+        2. Tekan ... / Press ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Apa yang sepatutnya berlaku? / What should happen?"
+  - type: input
+    id: device
+    attributes:
+      label: "Peranti dan browser / Device and browser"
+      placeholder: "Contoh / e.g. iPad, Safari"
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: "Privasi / Privacy"
+      options:
+        - label: "Tiada data pelanggan dalam laporan ini. / There is no client data in this report."
+          required: true

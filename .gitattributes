@@ -1,0 +1,9 @@
+# Line endings: store text as LF
+* text=auto eol=lf
+
+# Third-party files: keep byte for byte, and leave out of GitHub language stats
+vendor/** -text linguist-vendored
+
+*.png binary
+*.jpg binary
+*.pdf binary

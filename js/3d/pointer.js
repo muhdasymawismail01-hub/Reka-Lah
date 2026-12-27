@@ -29,7 +29,7 @@ export function createPointer(view, hooks) {
     const it = view.item(h.id), y = h.pt.y, g = onPlane(e, y);
     if (!g) return null;
     rig.orbit.enabled = false;
-    return { id: h.id, y, dx: it.x - g[0], dy: it.y - g[1] };
+    return { id: h.id, y, dx: it.x - g[0], dy: it.y - g[1], rot: it.rot };
   }
 
   el.addEventListener('pointerdown', e => {
@@ -51,7 +51,7 @@ export function createPointer(view, hooks) {
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press.moved = true;
     if (!press.moved) return;
     const { drag } = press, g = drag && onPlane(e, drag.y);
-    if (g) hooks.drag(drag.id, g[0] + drag.dx, g[1] + drag.dy, e.altKey);
+    if (g) hooks.drag(drag.id, g[0] + drag.dx, g[1] + drag.dy, e.altKey, [drag.dx, drag.dy, drag.rot]);
     if (!drag && rig.mode === 'jalan') rig.turn(e.clientX - press.lx, e.clientY - press.ly);
     press.lx = e.clientX; press.ly = e.clientY;
   });

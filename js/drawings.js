@@ -90,8 +90,8 @@ function titleBlock(p, date, sheet, no) {
   };
   P.rect(MX - 4, MX - 4, PW - 2 * MX + 8, PH - 2 * MX + 8, 0.5);
   P.line(MX - 4, y, PW - MX + 4, y, 0.5);
-  cell(MX, tr('Projek'), p.name === 'Projek baru' ? tr(p.name) : p.name, 100, 1);
-  cell(118, tr('Client'), p.client || '–', 60);
+  cell(MX, tr('Projek'), nameOf(p.name), 100, 1);
+  cell(118, tr('Client'), nameOf(p.client || '') || '–', 60);
   cell(182, tr('Tajuk lukisan'), sheet.title, 84, 1);
   cell(270, tr('Skala (A3)'), sheet.scale, 32);
   cell(305, tr('Tarikh'), date || '–', 60);

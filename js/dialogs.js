@@ -3,11 +3,12 @@ import * as M from './model.js';
 import { $, esc, say } from './dom.js';
 import { t, locale } from './i18n.js';
 import { nameOf } from './catalog.js';
-import { app, commit, openProject, setTool } from './state.js';
+import { app, commit, openProject, setTool, isUnsaved } from './state.js';
 import { show } from './views.js';
 import { saveProject } from './save.js';
 import { numberField, limit, typedName } from './panels.js';
 import * as store from './store.js';
+import { helpHTML } from './guide.js';
 
 const MAX_FILE = 5e6; // bait
 let build = null; // pembina dialog yang sedang dibuka
@@ -44,6 +45,8 @@ function deleteCamera(i) {
   if (app.p.cams.length) redrawDialog();
   else $('dlg').close();
 }
+
+export const helpDialog = () => openDialog(helpHTML);
 
 /* ---------- projek ---------- */
 function savedProject(q) {
@@ -98,11 +101,12 @@ async function openFile(input) {
   const file = input.files[0]; if (!file) return;
   try {
     if (file.size > MAX_FILE) throw new Error(t('Fail projek ini terlalu besar.'));
-    const p = M.parseProject(await file.text());
+    const report = {}, p = M.parseProject(await file.text(), report);
     if (store.readProject(p.id)) p.id = M.uid(); // jangan tindih projek yang sudah disimpan
     openProject(p, true);
     $('dlg').close();
-    say(t('Projek dibuka.'));
+    if (report.lost) say(t('Projek dibuka, tetapi {0} bahagian dalam fail ini rosak dan tidak dapat dibaca. Semak sebelum guna.', report.lost), 9000);
+    else say(t('Projek dibuka.'));
   } catch (e) {
     say(e.message, 5000);
     input.value = ''; // fail yang sama boleh dipilih semula
@@ -114,6 +118,14 @@ function renameCamera(input) {
   commit();
 }
 
+// Projek semasa gagal disimpan: butang yang menukar projek perlu ditekan dua kali.
+const SWITCH = ['new', 'openP', 'imp', 'sample'];
+function holdBack(key, button) {
+  if (!SWITCH.includes(key) || !isUnsaved() || button.dataset.sure) return false;
+  button.dataset.sure = 1;
+  button.textContent = t('Projek ini belum disimpan. Tekan lagi untuk teruskan.');
+  return true;
+}
 const CLICK = {
   close: () => $('dlg').close(), cd: i => deleteCamera(+i), new: newProject, openP: openSaved, delP: deleteSaved,
   exp: saveProject, imp: () => $('file').click(), sample: openSample,
@@ -124,7 +136,7 @@ export function initDialogs() {
   dlg.addEventListener('click', e => {
     if (e.target === dlg) return dlg.close(); // latar gelap
     const data = e.target.closest('button')?.dataset, key = Object.keys(CLICK).find(k => k in (data || {}));
-    if (key) CLICK[key](data[key], e.target.closest('button'));
+    if (key && !holdBack(key, e.target.closest('button'))) CLICK[key](data[key], e.target.closest('button'));
   });
   dlg.addEventListener('change', ({ target }) => {
     if (target.dataset.cn) renameCamera(target);

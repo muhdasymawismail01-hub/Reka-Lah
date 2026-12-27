@@ -8,7 +8,7 @@ let timer;
 export function say(text, ms = 3200) {
   const e = $('toast');
   e.textContent = text;
-  if ($('dlg').open) { // mesej biasa akan tersorok di belakang dialog
+  if (document.querySelector('dialog[open]')) { // mesej biasa akan tersorok di belakang dialog
     e.popover = 'manual';
     if (e.showPopover && !e.matches(':popover-open')) e.showPopover();
   } else e.removeAttribute('popover');
