@@ -1,0 +1,49 @@
+/* Wiring: lapisan pelan (.wr) dan panel (.wiring). Warna asas dan gaya medan datang dari style.css. */
+
+/* pelan: host letak kelas wiring-on pada <svg> semasa mod wiring */
+.wiring-on :is([data-item],[data-wall],[data-open],[data-room]){pointer-events:none}
+.wiring-on [data-item]{opacity:.3}.wiring-on :is(.rn,.ra){opacity:.45}#plan svg.wiring-on{cursor:default}#plan svg.wiring-on:has(.wr.placing){cursor:crosshair}
+.wr{--ring:light-dark(#fff,#17111b);pointer-events:none}.wr *{vector-effect:non-scaling-stroke}
+/* warna litar gelap dicerahkan pada latar gelap */
+.wr [style],.wiring [style]{--k:light-dark(var(--c),color-mix(in oklab,var(--c) 58%,#fff))}
+.wr-run{fill:none;stroke:var(--k);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
+.wr-ceil{stroke-dasharray:6 5;stroke-width:1.6px}
+.wr-drop{fill:var(--k)}.wr-thru{fill:var(--ring);stroke:var(--k);stroke-width:1.6px}
+.wr-pt{--k:var(--ink)}
+.wr-pt :is(rect,circle,line){fill:none;stroke:var(--k);stroke-width:1.7px}
+.wr-pt .wr-back *{fill:var(--ring);stroke:var(--ring);stroke-width:5px}
+.wr-pt .wr-halo{fill:var(--tape);fill-opacity:.4;stroke:var(--sel);stroke-width:2px}.wr-pt.ghost{opacity:.75}
+.wr-tag,.wr-tip{fill:var(--ink);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--ring);stroke-width:4px;stroke-linejoin:round}
+.wr-tag.on{fill:var(--sel)}.wr-tip{font-size:14px;font-weight:700;fill:var(--sel)}
+
+/* panel */
+.wiring h4{font-size:13px;font-weight:500;color:var(--mute);margin:12px 0 6px}
+.wiring .wr-auto{width:100%}.wr-ask{background:var(--soft);border-radius:9px;padding:10px 12px}.wr-ask p{margin:0 0 10px}
+.wr-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.wr-kinds button{display:flex;align-items:center;gap:8px;
+  text-align:left;min-height:44px;padding:4px 8px;background:var(--soft);font-size:14px;line-height:1.2}
+.wr-kinds svg{width:26px;height:26px;flex:none;stroke-width:14}.wr-kinds [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wr-edit{background:var(--soft);border-radius:9px;padding:10px 12px 12px;margin-bottom:12px;display:grid;gap:10px;scroll-margin-top:70px}
+.wr-edit header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wr-edit header button{flex:none;padding:0 8px;margin-right:-8px}
+.wr-edit .g2{align-items:end}.wr-edit .note{margin:0}.wr-edit .btn{background:var(--bg)}
+.wr-circuits,.wr-warns{list-style:none;margin:0 0 10px;padding:0}
+.wr-circuits li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:4px;
+  align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
+.wr-circuits small{display:block;color:var(--mute);font-size:12.5px;padding:2px 0 0 1px;margin-right:-10px}
+.wr-circuits button{padding:0 8px;min-height:38px}
+.wr-circuits input[type=color]{width:26px;height:26px;margin:6px 0 0;padding:0;border:0;background:none;cursor:pointer}
+.wr-circuits input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.wr-circuits input[type=color]::-webkit-color-swatch{border:1px solid light-dark(#0003,#fff6);border-radius:50%}
+.wr-circuits .off :is(div,input[type=color]){opacity:.45}
+.wr-warns li{border-bottom:1px solid var(--line)}
+.wr-warns :is(button,p){display:block;width:100%;text-align:left;height:auto;padding:8px 0;margin:0;border-radius:0;font-size:14px}
+.wr-warns b{font-weight:600}.wr-warns .ralat b,.wr-warns .amaran b{color:var(--bad)}.wr-warns .nota b{color:var(--mute)}
+.wr-warns button[aria-current]{box-shadow:inset 3px 0 0 var(--sel);padding-left:10px}
+@media(hover:hover){.wr-warns button:hover{background:var(--soft)}}
+.wr-foot{position:sticky;bottom:-16px;z-index:2;margin:16px -16px -16px;padding:9px 16px 11px;background:var(--bg);
+  border-top:1px solid var(--line);color:var(--mute);font-size:12.5px;line-height:1.35}
+@media(max-width:960px),(pointer:coarse){
+  .wr-circuits li{grid-template-columns:46px minmax(0,1fr) auto auto}
+  .wr-circuits button{min-width:44px;min-height:44px}
+  .wr-circuits input[type=color]{width:44px;height:44px;margin:0}.wr-circuits input[type=color]::-webkit-color-swatch-wrapper{padding:9px}}
