@@ -3,6 +3,7 @@ import { $, esc, presenting } from './dom.js';
 import { t } from './i18n.js';
 import { nameOf } from './catalog.js';
 import { app, selected } from './state.js';
+import { keypad, unitName } from './units.js';
 import * as store from './store.js';
 import { hasWiring, wiringKind, xrayShown } from './wiring-host.js';
 import { kindName } from './wiring.js';
@@ -62,7 +63,8 @@ export function drawHint() {
   if (!drawing) $('hint').textContent = hintText();
   else if (!$('len')) { // jangan ganti kotak yang sedang ditaip
     $('hint').innerHTML = `<span>${t('Klik titik seterusnya, atau taip panjang dalaman:')}</span>`
-      + `<input id="len" inputmode="numeric" placeholder="mm" aria-label="${t('Panjang dalaman dinding (mm)')}">`
+      + `<input id="len" inputmode="${keypad()}" autocomplete="off" placeholder="${unitName()}" `
+      + `aria-label="${t('Panjang dalaman dinding ({0})', unitName())}">`
       + `<button id="lenGo">${t('Lukis')}</button>`;
   }
 }

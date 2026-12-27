@@ -4,6 +4,7 @@ import * as M from './model.js';
 import { $, isTyping, openSheet, presenting, toggleSheet } from './dom.js';
 import { nameOf } from './catalog.js';
 import { setLang, getLang, applyDOM } from './i18n.js';
+import { UNITS, getUnit, setUnit, unitName } from './units.js';
 import * as store from './store.js';
 import * as state from './state.js';
 import { createPlan } from './plan.js';
@@ -67,7 +68,7 @@ const ACTIONS = {
   bayadd() { selected('item').bays.push({ k: 'pintu', n: 1, m: 1, w: 0 }); commit(); },
 };
 function drawTyped() {
-  app.plan.line(+$('len').value);
+  app.plan.line($('len').value);
   drawHint();
 }
 // Butang mengisytiharkan tindakannya dengan data-*; kunci pertama yang sepadan dijalankan.
@@ -83,6 +84,7 @@ const CLICK = {
   style(v) { selected('item').style = +v; commit(); },
   floor(v) { M.setRoom(app.p, selected('room'), { floor: v }); commit(); },
   issue: id => select({ kind: 'item', id }),
+  unit: changeUnit,
   baydel(i) { selected('item').bays.splice(+i, 1); commit(); },
   add(type) { if (!wasDropped()) addItem(type); },
 };
@@ -96,7 +98,7 @@ $('undo').onclick = undo;
 $('redo').onclick = redo;
 $('hint').addEventListener('keydown', e => {
   if (e.target.id !== 'len') return;
-  if (e.key === 'Enter') app.plan.line(+e.target.value);
+  if (e.key === 'Enter') app.plan.line(e.target.value);
   if (e.key === 'Escape') {
     e.stopPropagation(); // kalau tidak, alat Dinding turut ditutup
     app.plan.stop();
@@ -153,12 +155,29 @@ $('lang').onclick = () => {
   setLang(getLang() === 'en' ? 'ms' : 'en');
   store.set('lang', getLang());
   applyDOM();
+  drawUnit();
   drawCatalogue();
   drawTitles();
   app.refresh();
   redrawHint();
   redrawDialog();
 };
+
+/* ---------- unit ---------- */
+const nextUnit = () => UNITS[(UNITS.indexOf(getUnit()) + 1) % UNITS.length];
+function drawUnit() { $('unit').textContent = unitName(); }
+// Hanya paparan berubah; projek kekal dalam mm. 'next' = butang di bar atas.
+function changeUnit(u) {
+  state.settle();
+  setUnit(u === 'next' ? nextUnit() : u);
+  store.set('unit', getUnit());
+  drawUnit();
+  drawCatalogue();
+  app.plan.clearTyped();
+  $('hint').textContent = '';
+  app.refresh();
+  drawHint();
+}
 
 /* ---------- mula ---------- */
 function lastProject(handed) {
@@ -170,6 +189,8 @@ function lastProject(handed) {
 function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai, jika ada
   setLang(data?.lang || store.get('lang'));
   applyDOM();
+  setUnit(data?.unit || store.get('unit'));
+  drawUnit();
   app.p = lastProject(data?.p);
   const isNew = !app.p;
   app.p ||= M.sampleProject();
@@ -184,6 +205,6 @@ function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai,
   guide.startOnce();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ p: state.savedText(), view: app.view, lang: getLang() }));
+hot?.snapshot?.(() => ({ p: state.savedText(), view: app.view, lang: getLang(), unit: getUnit() }));
 if (hot?.ready) hot.ready(start);
 else start(hot?.data);

@@ -3,14 +3,15 @@
 import * as M from './model.js';
 import { isTyping, say } from './dom.js';
 import { t, addEN } from './i18n.js';
+import { getUnit, lenUnit, toMm } from './units.js';
 import { app, commit, live, select, setTool, dragItem, itemById } from './state.js';
 import { drawPlan } from './plan-draw.js';
 import { snapPoint, snapNode, ahead, step } from './plan-snap.js';
 
 addEN({
-  'Pelan lantai': 'Floor plan', '{0} mm dalaman': '{0} mm inside',
+  'Pelan lantai': 'Floor plan', '{0} dalaman': '{0} inside',
   'Bilik siap. Teruskan melukis, atau pilih "Pilih" untuk berhenti.': 'Room complete. Keep drawing, or choose "Select" to stop.',
-  'Taip panjang dalam mm, antara 100 hingga 50000.': 'Type a length in mm, from 100 to 50000.',
+  'Taip panjang antara {0} hingga {1}.': 'Type a length from {0} to {1}.',
 });
 const DOOR = { kind: 'door', w: 900, h: 2100, sill: 0 }, WINDOW = { kind: 'window', w: 1500, h: 1200, sill: 900 };
 const EMPTY = { x0: 0, x1: 6000, y0: 0, y1: 4500 }; // kawasan yang dipapar sebelum ada dinding
@@ -91,9 +92,10 @@ export function createPlan(host, onTyped) {
     type('');
     render();
   }
-  function line(len) {
+  function line(text) { // teks dalam unit semasa
+    const len = toMm(text);
     if (!from) return;
-    if (!(len >= 100 && len <= 50000)) return say(t('Taip panjang dalam mm, antara 100 hingga 50000.'));
+    if (!(len >= 100 && len <= 50000)) return say(t('Taip panjang antara {0} hingga {1}.', lenUnit(100), lenUnit(50000)));
     putPoint(cur && M.dist(cur, from) > 1 ? cur : ahead(from, path), Math.round(len), false);
   }
   function stop() {
@@ -293,14 +295,17 @@ export function createPlan(host, onTyped) {
   // Taip panjang dalaman semasa melukis dinding, kemudian Enter.
   addEventListener('keydown', e => {
     if (app.tool !== 'dinding' || app.view !== 'pelan' || !from || isTyping()) return;
-    if (/^\d$/.test(e.key)) return type((typed + e.key).slice(0, 5));
+    if ((getUnit() === 'ft' ? /^[\d.'"/ ]$/ : /^[\d.]$/).test(e.key) && (typed || /\d/.test(e.key))) {
+      e.preventDefault(); // Firefox membuka carian apabila ' atau / ditekan
+      return type((typed + e.key).slice(0, 12));
+    }
     if (e.key === 'Backspace') {
       e.preventDefault();
       return type(typed.slice(0, -1));
     }
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (typed && cur) line(+typed);
+    if (typed && cur) line(typed);
     else stop();
   });
 
@@ -312,7 +317,7 @@ export function createPlan(host, onTyped) {
     render();
   }).observe(host);
   return {
-    render, fit, zoom, stop, line, toPlan, center, focus: () => svg.focus(), get drawing() { return !!from; },
+    render, fit, zoom, stop, line, clearTyped: () => type(''), toPlan, center, focus: () => svg.focus(), get drawing() { return !!from; },
     wires, scale: () => 1 / view.s, setLayer(l) { layer = l; }, // scale: piksel bagi setiap mm
   };
 }

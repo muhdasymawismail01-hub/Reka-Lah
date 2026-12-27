@@ -3,6 +3,7 @@
 import * as M from './model.js';
 import { esc } from './dom.js';
 import { t } from './i18n.js';
+import { len, lenUnit, area } from './units.js';
 import { defOf, symbol, finishOf, nameOf } from './catalog.js';
 
 const points = a => a.map(q => q.map(n => +n.toFixed(1)).join()).join(' ');
@@ -75,9 +76,9 @@ const shared = (rooms, r, f) => rooms.some(q => q !== r && q.faces.some(k => k.w
 function dimension(c, f) {
   const off = byId(c.p.walls, f.walls[0]).t + 20 * c.s, a = M.along(f.p, f.n, -off), b = M.along(f.q, f.n, -off);
   const tick = q => `M${M.along(q, f.n, -4 * c.s)}L${M.along(q, f.n, 4 * c.s)}`, turn = Math.atan2(f.d[1], f.d[0]) * 180 / Math.PI;
-  const upright = turn > 90.1 || turn < -89.9 ? turn + 180 : turn;
+  const text = len(f.len), upright = turn > 90.1 || turn < -89.9 ? turn + 180 : turn;
   return `<path class="dim" d="M${a}L${b}${tick(a)}${tick(b)}"/>`
-    + (f.len / c.s > 34 ? label(c, M.along(middle(a, b), f.n, -10 * c.s), f.len, 'dimt', upright) : '');
+    + (f.len / c.s > text.length * 7 + 6 ? label(c, M.along(middle(a, b), f.n, -10 * c.s), text, 'dimt', upright) : '');
 }
 // Tempat kosong paling dekat dengan tengah bilik supaya nama tidak menutup perabot.
 function freeSpot(c, r) {
@@ -99,16 +100,16 @@ function freeSpot(c, r) {
 function roomName(c, r) {
   if (Math.sqrt(r.area) / c.s <= 90) return '';
   const [x, y] = freeSpot(c, r);
-  return label(c, [x, y], nameOf(r.name), 'rn') + label(c, [x, y + 17 * c.s], (r.area / 1e6).toFixed(1) + ' m²', 'ra');
+  return label(c, [x, y], nameOf(r.name), 'rn') + label(c, [x, y + 17 * c.s], area(r.area), 'ra');
 }
 
 /* ---------- pilihan ---------- */
 function gapLine(c, it, { f, gap }) {
   const centre = [it.x, it.y], a = M.along(centre, f.n, -M.dot(M.sub(centre, f.p), f.n)), b = M.along(a, f.n, gap), [x, y] = middle(a, b);
-  const chars = String(gap).length;
+  const text = len(gap), chars = text.length;
   const tag = `<g transform="translate(${x} ${y}) scale(${c.s})">`
     + `<rect class="tagb" x="${-4 - chars * 3.7}" y="-9" width="${8 + chars * 7.4}" height="18" rx="3"/>`
-    + `<text class="tagt" text-anchor="middle" dy=".35em">${gap}</text></g>`;
+    + `<text class="tagt" text-anchor="middle" dy=".35em">${esc(text)}</text></g>`;
   return `<path class="gapl" d="M${a}L${b}"/>` + (gap / c.s > 16 ? tag : '');
 }
 function selection(c) {
@@ -127,7 +128,7 @@ function wallTool(c) {
 }
 function ghostWall(c) {
   const next = M.dist(c.from, c.cur) > 100 && M.pathTo(c.p, c.path, c.cur), [a, b] = next ? [next.from, next.to] : [c.from, c.cur];
-  const [x, y] = middle(a, b), text = () => label(c, [x, y - 18 * c.s], t('{0} mm dalaman', Math.round(next.inner)), 'live');
+  const [x, y] = middle(a, b), text = () => label(c, [x, y - 18 * c.s], t('{0} dalaman', lenUnit(next.inner)), 'live');
   return segment(a, b, 'class="ghost" stroke-width="100"') + (next?.inner > 50 ? text() : '');
 }
 

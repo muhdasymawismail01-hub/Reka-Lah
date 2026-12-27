@@ -27,6 +27,7 @@ import {
 } from './wiring.js';
 import { addCircuit, removePoint, ceilingGaps } from './wiring-plan.js';
 import { t, addEN } from './i18n.js';
+import { fieldAttrs, inText, readField, run as runLength, stepField, unitName } from './units.js';
 
 const GROUPS = [
   ['Lampu & suis', ['suis', 'lampu', 'kipas', 'lampud']],
@@ -83,7 +84,7 @@ function removeCircuit(p, id) {
 }
 
 // Setiap medan: nilai baru dalam teks => fungsi yang mengubah projek, atau null jika nilai tidak sah.
-const number = (v, f) => (v.trim() !== '' && Number.isFinite(+v) ? p => f(p, Math.round(+v)) : null);
+const number = (v, f) => (v !== '' && Number.isFinite(v) ? p => f(p, v) : null); // v = mm daripada readField()
 const FIELDS = {
   kind: (id, v) => p => setKindOf(p, id, v),
   h: (id, v) =>
@@ -127,7 +128,7 @@ const bind = (name, id) => `data-w-field="${name}" data-w-id="${esc(id)}"`;
 const field = (name, id, text, value, extra = '') =>
   `<label>${esc(text)}<input ${bind(name, id)} value="${esc(value)}" ${extra}></label>`;
 const numField = (name, id, text, value) =>
-  field(name, id, text, value, 'type="number" inputmode="numeric" step="10" min="0"');
+  `<label>${esc(text)}<input ${bind(name, id)} ${fieldAttrs(value)}></label>`;
 function choose(name, id, text, options, value) {
   const option = ([v, l]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(l)}</option>`;
   return `<label>${esc(text)}<select ${bind(name, id)}>${options.map(option).join('')}</select></label>`;
@@ -165,9 +166,9 @@ function autoHTML(p, asking) {
 
 function placeFields(p, q) {
   const a = pointFace(p, q);
-  if (a) return numField('along', q.id, t('Dinding {0}, dari kiri (mm)', a.f.label), a.s);
+  if (a) return numField('along', q.id, t('Dinding {0}, dari kiri ({1})', a.f.label, unitName()), a.s);
   return ceilingGaps(p, q)
-    .map((g, i) => numField('gap' + i, q.id, t('Dari dinding {0} (mm)', g.f.label), g.gap))
+    .map((g, i) => numField('gap' + i, q.id, t('Dari dinding {0} ({1})', g.f.label, unitName()), g.gap))
     .join('');
 }
 function kindField(q) {
@@ -196,7 +197,7 @@ function editorHTML(p, q) {
   const number = k => p.elec.points.indexOf(k) + 1,
     isDB = q.kind === 'db';
   const lamps = q.kind === 'suis' ? lampsOf(p, q).map(number) : [];
-  const height = KINDS[q.kind].on === 'siling' ? '' : numField('h', q.id, t('Tinggi dari lantai (mm)'), q.h);
+  const height = KINDS[q.kind].on === 'siling' ? '' : numField('h', q.id, t('Tinggi dari lantai ({0})', unitName()), q.h);
   return `<section class="wr-edit">
     <header><b>${number(q)}. ${esc(pointName(q))}</b>${button('data-w-do="close"', tx('Tutup'))}</header>
     ${isDB ? '' : kindField(q)}
@@ -215,7 +216,7 @@ const EYE_OFF = EYE + '<path d="M3 17L17 3"/>',
 function circuitRow(p, c, length, off) {
   const name = circuitName(c),
     count = p.elec.points.filter(q => q.circuit === c.id && q.kind !== 'db').length;
-  const run = length ? ' · ' + tx('laluan ± {0} m', (length / 1000).toFixed(1)) : '';
+  const run = length ? ' · ' + tx('laluan ± {0}', runLength(length)) : '';
   const eye = `data-w-eye="${esc(c.id)}" aria-pressed="${!off}" title="${tx('Papar atau sembunyi')}" ${named(t('Papar {0}', name))}`;
   const del = `data-w-cdel="${esc(c.id)}" title="${tx('Padam litar. Titiknya kekal tanpa litar.')}" ${named(t('Padam {0}', name))}`;
   return `<li${off ? ' class="off"' : ''}>
@@ -235,7 +236,7 @@ function circuitsHTML(p, hidden) {
 }
 
 function warningRow(c, sel) {
-  const body = `<b>${tx(LEVELS[c.level])}</b> ${esc(c.msg)}`,
+  const body = `<b>${tx(LEVELS[c.level])}</b> ${esc(inText(c.msg))}`,
     current = c.ids.includes(sel) ? ' aria-current="true"' : '';
   return `<li class="${c.level}">${c.ids.length ? button(`data-w-warn="${esc(c.ids.join())}"${current}`, body) : `<p>${body}</p>`}</li>`;
 }
@@ -294,7 +295,7 @@ export function createWiringPanel(
     const { wField, wId } = input.dataset,
       first = input.tagName === 'SELECT' ? [...input.options].find(o => o.defaultSelected)?.value : input.defaultValue;
     if (input.value === first) return; // nilai paparan tidak berubah: jangan sentuh data
-    const change = FIELDS[wField](wId, input.value);
+    const change = FIELDS[wField](wId, input.dataset.mm === undefined ? input.value : readField(input));
     if (!change) {
       input.value = first;
       return;
@@ -380,6 +381,7 @@ export function createWiringPanel(
     if (pressing) waiting = () => edited(e.target);
     else edited(e.target);
   });
+  el.addEventListener('keydown', stepField);
   el.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();
   });
@@ -403,17 +405,17 @@ addEN({
   'Letak titik permulaan mengikut pintu dan perabot, kemudian ubah sendiri.':
     'Places starting points based on doors and furniture. Adjust them afterwards.',
   'Lukis bilik tertutup dahulu untuk guna cadangan automatik.': 'Draw an enclosed room first to use automatic suggestions.',
-  'Dinding {0}, dari kiri (mm)': 'Wall {0}, from left (mm)',
-  'Dari dinding {0} (mm)': 'From wall {0} (mm)',
+  'Dinding {0}, dari kiri ({1})': 'Wall {0}, from left ({1})',
+  'Dari dinding {0} ({1})': 'From wall {0} ({1})',
   Jenis: 'Type',
-  'Tinggi dari lantai (mm)': 'Height above floor (mm)',
+  'Tinggi dari lantai ({0})': 'Height above floor ({0})',
   'Bilangan gang': 'Gangs',
   'Mengawal lampu no. {0}': 'Controls light no. {0}',
   'Padam titik': 'Delete point',
   'Warna {0}': 'Colour of {0}',
   'Nama litar': 'Circuit name',
   '{0} titik': 'Points: {0}',
-  'laluan ± {0} m': 'run ± {0} m',
+  'laluan ± {0}': 'run ± {0}',
   'Papar {0}': 'Show {0}',
   'Papar atau sembunyi': 'Show or hide',
   'Padam {0}': 'Delete {0}',

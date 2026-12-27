@@ -4,13 +4,14 @@
 
 ## Bahasa Melayu
 
-Reka-Lah ialah app reka bentuk dalaman yang berjalan dalam browser. Lukis pelan dalam mm, susun perabot, lihat bilik dalam 3D, tunjuk kepada pelanggan, dan hasilkan lukisan untuk tukang.
+Reka-Lah ialah app reka bentuk dalaman yang berjalan dalam browser. Lukis pelan dalam mm, cm atau kaki, susun perabot, lihat bilik dalam 3D, tunjuk kepada pelanggan, dan hasilkan lukisan untuk tukang.
 
 **Untuk siapa:** pereka dalaman, tukang kabinet, kontraktor kecil, dan sesiapa yang mahu merancang susun atur rumah.
 
 ### Apa yang boleh dibuat
 
 - Pelan 2D: lukis dinding, pintu dan tingkap dengan ukuran dalam mm.
+- Pilihan unit mm, cm atau kaki dan inci. Lukisan tukang kekal dalam mm.
 - Katalog perabot, perkakas, hiasan dan kabinet built-in, dengan pilihan gaya dan kemasan.
 - 3D: lihat dari luar atau berjalan dalam rumah, cahaya siang dan malam, simpan sudut kamera dan gambar PNG.
 - Render realistik untuk gambar yang lebih cantik (perlukan kad grafik yang menyokong WebGL 2).
@@ -65,6 +66,7 @@ Reka-Lah is an interior design app that runs in the browser. Draw a floor plan i
 ### What it does
 
 - 2D plan: draw walls, doors and windows with dimensions in mm.
+- Choose mm, cm, or feet and inches. Contractor drawings stay in mm.
 - Catalogue of furniture, appliances, decor and built-in cabinets, with styles and finishes.
 - 3D: orbit or walk through the house, day and night light, saved camera angles and PNG pictures.
 - Realistic render for better-looking pictures (needs a graphics card with WebGL 2).

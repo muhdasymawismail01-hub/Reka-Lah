@@ -8,8 +8,8 @@ addEN({
   'Langkah {0} daripada {1}': 'Step {0} of {1}', 'Tunjukkan panduan sekali lagi': 'Show the guide again', 'Kekunci pantas': 'Keyboard shortcuts',
 
   'Lukis bilik': 'Draw a room',
-  'Tekan "Dinding", kemudian tekan satu tempat pada pelan. Tunjuk arah, taip panjang dalam mm, dan tekan "Lukis".':
-    'Press "Wall", then press a spot on the plan. Point the way, type the length in mm, and press "Draw".',
+  'Tekan "Dinding", kemudian tekan satu tempat pada pelan. Tunjuk arah, taip panjangnya, dan tekan "Lukis".':
+    'Press "Wall", then press a spot on the plan. Point the way, type its length, and press "Draw".',
   'Bilik segi empat? Tekan nama projek di atas, taip ukuran, dan tekan "Buat bilik".':
     'Rectangular room? Press the project name at the top, type the sizes, and press "Create room".',
   'Letak kabinet': 'Place a cabinet',
@@ -75,7 +75,7 @@ addEN({
 // at: kawalan yang ditunjuk; yang pertama kelihatan dipakai. view: paparan yang perlu dibuka dahulu.
 export const STEPS = [
   { view: 'pelan', at: ['[data-do="tool:dinding"]', '[data-view="pelan"]'], title: 'Lukis bilik',
-    text: 'Tekan "Dinding", kemudian tekan satu tempat pada pelan. Tunjuk arah, taip panjang dalam mm, dan tekan "Lukis".',
+    text: 'Tekan "Dinding", kemudian tekan satu tempat pada pelan. Tunjuk arah, taip panjangnya, dan tekan "Lukis".',
     more: 'Bilik segi empat? Tekan nama projek di atas, taip ukuran, dan tekan "Buat bilik".' },
   { at: ['#cat', '[data-sheet="cat"]'], title: 'Letak kabinet',
     text: 'Tekan mana-mana gambar di sini. Barang itu terus masuk ke dalam bilik. Seret untuk mengalihnya.',

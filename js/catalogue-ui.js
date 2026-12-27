@@ -3,6 +3,7 @@ import { $ } from './dom.js';
 import { t } from './i18n.js';
 import { CATALOG, CATS, EN_NAMES } from './catalog.js';
 import { createThumbs } from './scene.js';
+import { len } from './units.js';
 import { app } from './state.js';
 import { addItem } from './actions.js';
 
@@ -46,7 +47,7 @@ function watchThumbs() {
 /* ---------- senarai ---------- */
 const searchText = d => [d.name, d.cat, EN_NAMES[d.name], EN_NAMES[d.cat]].join(' ').toLowerCase();
 const card = d => `<button class="card" data-add="${d.id}">${images[d.id] ? picture(d.id) : '<i></i>'}`
-  + `<span>${t(d.name)}</span><small>${d.w} × ${d.d}</small></button>`;
+  + `<span>${t(d.name)}</span><small>${len(d.w)} × ${len(d.d)}</small></button>`;
 
 function drawList() {
   const words = $('find').value.trim().toLowerCase(), cat = $('cats').value;

@@ -4,6 +4,7 @@ import { $, esc, say } from './dom.js';
 import { t } from './i18n.js';
 import { FINISHES, FLOORS, WALLCOLORS, BAYS, defOf, finishOf, nameOf } from './catalog.js';
 import { app, commit, selected } from './state.js';
+import { len, area, unitName, UNITS, getUnit, fieldAttrs, readField, stepField } from './units.js';
 import { STYLES, styleOf } from './styles.js';
 import { wiringActive, drawWiringPanel } from './wiring-host.js';
 
@@ -11,9 +12,14 @@ const setters = {};
 const COLOURS = WALLCOLORS.map(h => ({ id: h, hex: h, name: 'Cat ' + h }));
 
 /* ---------- medan ---------- */
-export function numberField(id, label, value, set, attrs = 'step="10"') {
+export function numberField(id, label, value, set, attrs = '') {
   if (set) setters[id] = set;
   return `<label>${label}<input id="${id}" type="number" inputmode="numeric" value="${value}" ${attrs}></label>`;
+}
+// Ukuran: dipapar dan ditaip dalam unit pilihan, `set` sentiasa menerima mm.
+export function lengthField(id, label, mm, set, attrs = '') {
+  if (set) setters[id] = set;
+  return `<label>${label}<input id="${id}" ${fieldAttrs(mm)} ${attrs}></label>`;
 }
 function textField(id, label, value, set) {
   setters[id] = set;
@@ -64,24 +70,25 @@ function projectPanel() {
   return `<h2>${t('Projek')}</h2>` + stack(
     textField('h-name', t('Nama projek'), nameOf(p.name), v => { p.name = typedName(v, p.name); }),
     textField('h-client', t('Nama client'), nameOf(p.client), v => { p.client = v.trim() && typedName(v, p.client); }),
-    numberField('h-h', t('Tinggi siling (mm)'), p.height, setCeiling),
-  ) + h3(t('Warna dinding')) + swatches('wc', COLOURS, p.wallColor) + warnings() + note(tip);
+    lengthField('h-h', t('Tinggi siling ({0})', unitName()), p.height, setCeiling),
+  ) + h3(t('Unit ukuran')) + choices('unit', UNITS.map(id => ({ id, name: unitName(id) })), u => u.id === getUnit())
+    + note(t('Lukisan tukang kekal dalam mm.')) + h3(t('Warna dinding')) + swatches('wc', COLOURS, p.wallColor) + warnings() + note(tip);
 }
 function roomPanel(r) {
-  const walls = r.faces.map(f => `${f.label} ${f.len}`).join(', ');
+  const walls = r.faces.map(f => `${f.label} ${len(f.len)}`).join(', ');
   return `<h2>${esc(nameOf(r.name))}</h2>`
     + stack(textField('r-name', t('Nama bilik'), nameOf(r.name), v => M.setRoom(app.p, r, { name: typedName(v, r.name) })))
-    + note(t('Luas {0} m². Dinding: {1} mm.', (r.area / 1e6).toFixed(2), walls))
+    + note(esc(t('Luas {0}. Dinding ({1}): {2}.', area(r.area, 2), unitName(), walls)))
     + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor);
 }
 function wallPanel(w) {
-  const { p } = app, len = M.innerLen(p, w);
+  const { p } = app, inner = M.innerLen(p, w);
   const setLength = v => {
-    if (!M.setWallLength(p, w.id, limit(v, 200, 50000, len))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
+    if (!M.setWallLength(p, w.id, limit(v, 200, 50000, inner))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
   };
   return `<h2>${t('Dinding')}</h2>` + grid(2,
-    numberField('w-len', t('Panjang dalaman'), len, setLength),
-    numberField('w-t', t('Tebal'), w.t, v => { w.t = limit(v, 50, 500, w.t); }),
+    lengthField('w-len', t('Panjang dalaman'), inner, setLength),
+    lengthField('w-t', t('Tebal'), w.t, v => { w.t = limit(v, 50, 500, w.t); }),
   ) + h3(t('Warna dinding ini')) + swatches('wone', COLOURS, w.color || p.wallColor)
     + (w.color ? `<p><button class="btn" data-do="wreset">${t('Ikut warna projek')}</button></p>` : '')
     + note(t('Seret dinding untuk mengalihnya. Seret bulatan kuning untuk mengubah bucu.'));
@@ -92,10 +99,10 @@ function openingPanel(o) {
   const s = face ? M.openingsOnFace(p, face).find(q => q.o === o).s : o.pos, left = Math.round(s - o.w / 2);
   const dir = face ? Math.sign(M.dot(M.wallDir(M.wallById(p, o.wall)), face.d)) : 1;
   const fields = [
-    numberField('o-w', t('Lebar'), o.w, v => { o.w = limit(v, 300, 8000, o.w); clamp(); }),
-    numberField('o-h', t('Tinggi'), o.h, v => { o.h = limit(v, 300, p.height - o.sill, o.h); }),
-    door ? '' : numberField('o-s', t('Ambang dari lantai'), o.sill, v => { o.sill = limit(v, 0, p.height - 300, o.sill); clamp(); }),
-    numberField('o-l', face ? t('Dari kiri dinding {0}', face.label) : t('Dari hujung dinding'), left,
+    lengthField('o-w', t('Lebar'), o.w, v => { o.w = limit(v, 300, 8000, o.w); clamp(); }),
+    lengthField('o-h', t('Tinggi'), o.h, v => { o.h = limit(v, 300, p.height - o.sill, o.h); }),
+    door ? '' : lengthField('o-s', t('Ambang dari lantai'), o.sill, v => { o.sill = limit(v, 0, p.height - 300, o.sill); clamp(); }),
+    lengthField('o-l', face ? t('Dari kiri dinding {0}', face.label) : t('Dari hujung dinding'), left,
       v => { o.pos += dir * (limit(v, 0, 50000, left) - left); clamp(); }),
   ];
   const direction = () => h3(t('Arah buka')) + `<div class="row"><button class="btn" data-do="flip">${t('Tukar engsel')}</button>`
@@ -130,7 +137,7 @@ function bayCard(b, i, width, canDelete) {
     + `${t('Buang')}</button>`;
   return `<div class="bay"><header><b>${i + 1}</b><select id="b-k${i}" aria-label="${t('Jenis bahagian {0}', i + 1)}">${options}</select>`
     + `${canDelete ? del : ''}</header>` + grid(3,
-      numberField(`b-w${i}`, t('Lebar'), b.w || '', v => { b.w = v === '' ? 0 : limit(v, 100, 6000, b.w); }, `placeholder="${width}"`),
+      lengthField(`b-w${i}`, t('Lebar'), b.w || '', v => { b.w = v === '' ? 0 : limit(v, 100, 6000, b.w); }, `placeholder="${esc(len(width))}"`),
       numberField(`b-n${i}`, t(n), b.n, v => { b.n = limit(v, 0, 12, b.n); }, count),
       m ? numberField(`b-m${i}`, t(m), b.m, v => { b.m = limit(v, 0, 12, b.m); }, count) : '',
     ) + '</div>';
@@ -140,8 +147,8 @@ function cabinetEditor(it) {
   return h3(t('Bahagian kabinet (kiri ke kanan)')) + it.bays.map((b, i) => bayCard(b, i, widths[i], it.bays.length > 1)).join('')
     + `<button class="btn" data-do="bayadd">${t('Tambah bahagian')}</button>` + note(t('Kosongkan lebar untuk bahagi sama rata.'))
     + '<div style="margin-top:10px">' + grid(2,
-      numberField('i-kick', t('Tinggi kaki'), it.kick, v => { it.kick = limit(v, 0, Math.min(500, it.h - 100), it.kick); }),
-      numberField('i-top', t('Tebal kepak atas'), it.top, v => { it.top = limit(v, 0, 200, it.top); }),
+      lengthField('i-kick', t('Tinggi kaki'), it.kick, v => { it.kick = limit(v, 0, Math.min(500, it.h - 100), it.kick); }),
+      lengthField('i-top', t('Tebal kepak atas'), it.top, v => { it.top = limit(v, 0, 200, it.top); }),
     ) + '</div>';
 }
 function stylePicker(it) {
@@ -151,11 +158,11 @@ function stylePicker(it) {
 function gapFields(it) {
   const gaps = M.wallGaps(app.p, it);
   if (!gaps.length) return '';
-  const field = (g, i) => numberField('i-g' + i, t('Dinding {0}', g.f.label), Math.max(0, g.gap), v => setGap(it, g, v));
-  return h3(t('Jarak ke dinding (mm)')) + grid(2, ...gaps.map(field));
+  const field = (g, i) => lengthField('i-g' + i, t('Dinding {0}', g.f.label), Math.max(0, g.gap), v => setGap(it, g, v));
+  return h3(t('Jarak ke dinding ({0})', unitName())) + grid(2, ...gaps.map(field));
 }
 function itemPanel(it) {
-  const size = (key, label) => numberField('i-' + key, label, it[key], v => resize(it, key, v));
+  const size = (key, label) => lengthField('i-' + key, label, it[key], v => resize(it, key, v));
   const problems = app.issues.filter(i => i.ids.includes(it.id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`);
   setters['i-note'] = v => { it.note = v.trim().slice(0, 300); };
   const example = t('Contoh: laminate matt, engsel soft-close');
@@ -163,7 +170,7 @@ function itemPanel(it) {
     + `${esc(it.note)}</textarea></label>`;
   return `<h2>${esc(nameOf(it.name))}</h2>` + problems.join('') + grid(3,
     size('w', t('Lebar')), size('h', t('Tinggi')), size('d', t('Dalam')),
-    numberField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
+    lengthField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
     numberField('i-rot', t('Pusing °'), it.rot, v => { it.rot = (limit(v, -360, 720, it.rot) + 360) % 360; }, 'step="1"'),
   ) + stylePicker(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + note(esc(nameOf(finishOf(it.color).name)))
     + (it.bays ? cabinetEditor(it) : '') + gapFields(it) + h3(t('Untuk tukang'))
@@ -185,7 +192,7 @@ export function drawPanel() {
   if (index < 0) return;
   const focus = active.id ? $(active.id) : fields()[index]; // medan yang sama selepas panel dibina semula
   focus?.focus({ preventScroll: true });
-  if (focus?.type === 'number') focus.select();
+  if (focus?.type === 'number' || focus?.dataset.mm) focus.select();
 }
 
 export function setColour(kind, value) {
@@ -215,7 +222,7 @@ function change({ target }) {
   if (target === held) held = null;
   if (target.type === 'color') return setColour(target.id.slice(2), target.value);
   if (!setters[target.id]) return;
-  setters[target.id](target.value);
+  setters[target.id](target.dataset.mm === undefined ? target.value : readField(target));
   if (pressing) waiting = true;
   else commitSoon();
 }
@@ -230,5 +237,6 @@ export function initPanel() {
   addEventListener('pointercancel', release, true);
   $('props').addEventListener('change', change);
   $('props').addEventListener('focusout', leave);
+  $('props').addEventListener('keydown', stepField);
   $('props').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
 }

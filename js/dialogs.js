@@ -6,7 +6,8 @@ import { nameOf } from './catalog.js';
 import { app, commit, openProject, setTool, isUnsaved } from './state.js';
 import { show } from './views.js';
 import { saveProject } from './save.js';
-import { numberField, limit, typedName } from './panels.js';
+import { lengthField, limit, typedName } from './panels.js';
+import { getUnit, readField, stepField, unitName } from './units.js';
 import * as store from './store.js';
 import { helpHTML } from './guide.js';
 
@@ -56,8 +57,10 @@ function savedProject(q) {
     + `<small>${esc(nameOf(q.client) || t('Tiada nama client'))}${time}</small></button>`
     + (now ? '' : btn(`data-del-p="${esc(q.id)}"`, t('Buang'), 'del')) + '</div>';
 }
+const newSize = () => getUnit() === 'ft' ? [3658, 3048, 2743] : [4000, 3500, 2700]; // 12' x 10' x 9'
 function projectsHTML() {
-  const size = numberField('n-w', t('Lebar'), 4000) + numberField('n-d', t('Panjang'), 3500) + numberField('n-h', t('Tinggi siling'), 2700);
+  const [w, d, h] = newSize(), name = text => `${text} (${unitName()})`;
+  const size = lengthField('n-w', name(t('Lebar')), w) + lengthField('n-d', name(t('Panjang')), d) + lengthField('n-h', name(t('Tinggi siling')), h);
   return heading(t('Projek')) + `<h3 style="margin-top:0">${t('Bilik baru')}</h3><div class="stackd">`
     + `<label>${t('Nama projek')}<input id="n-name" value="${t('Projek baru')}" maxlength="80"></label><div class="g3">${size}</div>`
     + row(btn('data-new="rect"', t('Buat bilik'), 'btn pri'), btn('data-new="blank"', t('Lukis dinding sendiri'))) + '</div>'
@@ -70,8 +73,8 @@ function projectsHTML() {
 const projectDialog = () => openDialog(projectsHTML);
 
 function newProject(kind) {
-  const size = (id, lo, hi, old) => limit($(id).value, lo, hi, old), name = typedName($('n-name').value, 'Projek baru');
-  const w = size('n-w', 500, 50000, 4000), d = size('n-d', 500, 50000, 3500), h = size('n-h', 1800, 6000, 2700);
+  const size = (id, lo, hi, old) => limit(readField($(id)), lo, hi, old), name = typedName($('n-name').value, 'Projek baru');
+  const [w0, d0, h0] = newSize(), w = size('n-w', 500, 50000, w0), d = size('n-d', 500, 50000, d0), h = size('n-h', 1800, 6000, h0);
   if (kind === 'rect') openProject(M.rectProject(name, w, d, h), true);
   else openProject({ ...M.emptyProject(name), height: h }, true);
   $('dlg').close();
@@ -138,6 +141,7 @@ export function initDialogs() {
     const data = e.target.closest('button')?.dataset, key = Object.keys(CLICK).find(k => k in (data || {}));
     if (key && !holdBack(key, e.target.closest('button'))) CLICK[key](data[key], e.target.closest('button'));
   });
+  dlg.addEventListener('keydown', stepField);
   dlg.addEventListener('change', ({ target }) => {
     if (target.dataset.cn) renameCamera(target);
     if (target.id === 'file') openFile(target);
