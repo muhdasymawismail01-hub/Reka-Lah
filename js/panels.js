@@ -1,0 +1,234 @@
+// Panel sifat di kanan. Setiap medan mendaftar pengendalinya dalam `setters` mengikut id semasa HTML dibina.
+import * as M from './model.js';
+import { $, esc, say } from './dom.js';
+import { t } from './i18n.js';
+import { FINISHES, FLOORS, WALLCOLORS, BAYS, defOf, finishOf, nameOf } from './catalog.js';
+import { app, commit, selected } from './state.js';
+import { STYLES, styleOf } from './styles.js';
+import { wiringActive, drawWiringPanel } from './wiring-host.js';
+
+const setters = {};
+const COLOURS = WALLCOLORS.map(h => ({ id: h, hex: h, name: 'Cat ' + h }));
+
+/* ---------- medan ---------- */
+export function numberField(id, label, value, set, attrs = 'step="10"') {
+  if (set) setters[id] = set;
+  return `<label>${label}<input id="${id}" type="number" inputmode="numeric" value="${value}" ${attrs}></label>`;
+}
+function textField(id, label, value, set) {
+  setters[id] = set;
+  return `<label>${label}<input id="${id}" value="${esc(value)}" maxlength="80"></label>`;
+}
+// Bulat dan dalam had; nilai lama kalau kosong atau bukan nombor.
+export function limit(v, lo, hi, old) {
+  const n = Math.round(+v);
+  return v !== '' && Number.isFinite(n) ? M.clamp(n, lo, hi) : old;
+}
+// Nama lalai dipapar ikut bahasa tetapi disimpan dalam BM; teks terjemahan yang tidak diubah tidak disimpan.
+export function typedName(v, old) {
+  v = v.trim();
+  return !v || v === nameOf(old) ? old : v;
+}
+const woodGrain = hex => `repeating-linear-gradient(90deg,${hex} 0 5px,color-mix(in srgb,${hex},#000 16%) 5px 7px)`;
+function swatches(kind, list, value) {
+  const one = c => `<button data-${kind}="${c.id}" class="${c.id === value ? 'on' : ''}" `
+    + `style="background:${c.wood ? woodGrain(c.hex) : c.hex}" title="${nameOf(c.name)}" aria-label="${nameOf(c.name)}"></button>`;
+  const other = t('Warna lain');
+  return `<div class="sw">${list.map(one).join('')}`
+    + `<input type="color" id="c-${kind}" value="${finishOf(value).hex}" title="${other}" aria-label="${other}"></div>`;
+}
+const choices = (key, list, isOn) =>
+  `<div class="fl">${list.map(c => `<button data-${key}="${c.id}" class="${isOn(c) ? 'on' : ''}">${t(c.name)}</button>`).join('')}</div>`;
+const h3 = text => `<h3>${text}</h3>`;
+const note = text => `<p class="note">${text}</p>`;
+const grid = (n, ...fields) => `<div class="g${n}">${fields.join('')}</div>`;
+const stack = (...fields) => `<div class="stackd">${fields.join('')}</div>`;
+
+/* ---------- projek, bilik, dinding, bukaan ---------- */
+function setCeiling(v) {
+  const { p } = app, h = limit(v, 1800, 6000, p.height);
+  for (const i of p.items) if (defOf(i.type).z === 'top') i.z = Math.max(0, i.z + h - p.height); // lampu siling mengikut siling
+  p.height = h;
+  p.openings.forEach(o => M.clampOpening(p, o));
+}
+function warnings() {
+  const list = app.issues;
+  if (!list.length) return '';
+  const one = i => `<button class="warn" data-issue="${esc(i.ids[0])}">${esc(i.msg)}</button>`;
+  return h3(t('Perlu disemak ({0})', list.length)) + list.slice(0, 12).map(one).join('');
+}
+function projectPanel() {
+  const { p } = app;
+  const tip = p.walls.length ? t('Klik barang, dinding, pintu atau lantai untuk mengubahnya.')
+    : t('Pilih "Dinding" di atas pelan untuk melukis bilik pertama.');
+  return `<h2>${t('Projek')}</h2>` + stack(
+    textField('h-name', t('Nama projek'), nameOf(p.name), v => { p.name = typedName(v, p.name); }),
+    textField('h-client', t('Nama client'), nameOf(p.client), v => { p.client = v.trim() && typedName(v, p.client); }),
+    numberField('h-h', t('Tinggi siling (mm)'), p.height, setCeiling),
+  ) + h3(t('Warna dinding')) + swatches('wc', COLOURS, p.wallColor) + warnings() + note(tip);
+}
+function roomPanel(r) {
+  const walls = r.faces.map(f => `${f.label} ${f.len}`).join(', ');
+  return `<h2>${esc(nameOf(r.name))}</h2>`
+    + stack(textField('r-name', t('Nama bilik'), nameOf(r.name), v => M.setRoom(app.p, r, { name: typedName(v, r.name) })))
+    + note(t('Luas {0} m². Dinding: {1} mm.', (r.area / 1e6).toFixed(2), walls))
+    + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor);
+}
+function wallPanel(w) {
+  const { p } = app, len = M.innerLen(p, w);
+  const setLength = v => {
+    if (!M.setWallLength(p, w.id, limit(v, 200, 50000, len))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
+  };
+  return `<h2>${t('Dinding')}</h2>` + grid(2,
+    numberField('w-len', t('Panjang dalaman'), len, setLength),
+    numberField('w-t', t('Tebal'), w.t, v => { w.t = limit(v, 50, 500, w.t); }),
+  ) + h3(t('Warna dinding ini')) + swatches('wone', COLOURS, w.color || p.wallColor)
+    + (w.color ? `<p><button class="btn" data-do="wreset">${t('Ikut warna projek')}</button></p>` : '')
+    + note(t('Seret dinding untuk mengalihnya. Seret bulatan kuning untuk mengubah bucu.'));
+}
+function openingPanel(o) {
+  const { p } = app, door = o.kind === 'door', face = M.allFaces(p).find(f => f.walls.includes(o.wall)), clamp = () => M.clampOpening(p, o);
+  // jarak diukur dari kiri dinding seperti dilihat dari dalam bilik; arah dinding boleh bertentangan
+  const s = face ? M.openingsOnFace(p, face).find(q => q.o === o).s : o.pos, left = Math.round(s - o.w / 2);
+  const dir = face ? Math.sign(M.dot(M.wallDir(M.wallById(p, o.wall)), face.d)) : 1;
+  const fields = [
+    numberField('o-w', t('Lebar'), o.w, v => { o.w = limit(v, 300, 8000, o.w); clamp(); }),
+    numberField('o-h', t('Tinggi'), o.h, v => { o.h = limit(v, 300, p.height - o.sill, o.h); }),
+    door ? '' : numberField('o-s', t('Ambang dari lantai'), o.sill, v => { o.sill = limit(v, 0, p.height - 300, o.sill); clamp(); }),
+    numberField('o-l', face ? t('Dari kiri dinding {0}', face.label) : t('Dari hujung dinding'), left,
+      v => { o.pos += dir * (limit(v, 0, 50000, left) - left); clamp(); }),
+  ];
+  const direction = () => h3(t('Arah buka')) + `<div class="row"><button class="btn" data-do="flip">${t('Tukar engsel')}</button>`
+    + `<button class="btn" data-do="swing">${t('Buka ke sebelah lain')}</button></div>`;
+  return `<h2>${door ? t('Pintu') : t('Tingkap')}</h2>` + grid(2, ...fields) + (door ? direction() : '');
+}
+
+/* ---------- barang ---------- */
+// Tukar saiz tetapi kekalkan bahagian belakang pada dinding.
+function resize(it, key, v) {
+  const { p } = app, gaps = M.wallGaps(p, it), old = it.d;
+  it[key] = limit(v, 10, key === 'h' ? 6000 : 12000, it[key]);
+  if (key === 'd') [it.x, it.y] = M.round(M.toWorld(it, 0, (it.d - old) / 2));
+  if (key === 'h' && defOf(it.type).z === 'top') it.z = Math.max(0, p.height - it.h);
+  M.keepIn(p, it, gaps);
+}
+function setGap(it, { f, gap }, v) {
+  const by = limit(v, 0, 50000, gap) - gap;
+  [it.x, it.y] = M.round(M.along([it.x, it.y], f.n, by));
+}
+function setBayKind(b, k) {
+  b.k = k;
+  b.n = Math.max(1, b.n);
+  b.m = BAYS[k].m ? b.m || 1 : 0;
+}
+function bayCard(b, i, width, canDelete) {
+  const { n, m } = BAYS[b.k], count = 'min="0" max="12" step="1"';
+  const option = ([k, q]) => `<option value="${k}"${k === b.k ? ' selected' : ''}>${t(q.name)}</option>`;
+  const options = Object.entries(BAYS).map(option).join('');
+  setters[`b-k${i}`] = v => setBayKind(b, v);
+  const del = `<button data-baydel="${i}" class="del" style="flex:none" aria-label="${t('Buang bahagian {0}', i + 1)}">`
+    + `${t('Buang')}</button>`;
+  return `<div class="bay"><header><b>${i + 1}</b><select id="b-k${i}" aria-label="${t('Jenis bahagian {0}', i + 1)}">${options}</select>`
+    + `${canDelete ? del : ''}</header>` + grid(3,
+      numberField(`b-w${i}`, t('Lebar'), b.w || '', v => { b.w = v === '' ? 0 : limit(v, 100, 6000, b.w); }, `placeholder="${width}"`),
+      numberField(`b-n${i}`, t(n), b.n, v => { b.n = limit(v, 0, 12, b.n); }, count),
+      m ? numberField(`b-m${i}`, t(m), b.m, v => { b.m = limit(v, 0, 12, b.m); }, count) : '',
+    ) + '</div>';
+}
+function cabinetEditor(it) {
+  const widths = M.bayWidths(it);
+  return h3(t('Bahagian kabinet (kiri ke kanan)')) + it.bays.map((b, i) => bayCard(b, i, widths[i], it.bays.length > 1)).join('')
+    + `<button class="btn" data-do="bayadd">${t('Tambah bahagian')}</button>` + note(t('Kosongkan lebar untuk bahagi sama rata.'))
+    + '<div style="margin-top:10px">' + grid(2,
+      numberField('i-kick', t('Tinggi kaki'), it.kick, v => { it.kick = limit(v, 0, Math.min(500, it.h - 100), it.kick); }),
+      numberField('i-top', t('Tebal kepak atas'), it.top, v => { it.top = limit(v, 0, 200, it.top); }),
+    ) + '</div>';
+}
+function stylePicker(it) {
+  const names = STYLES[it.type] || [], now = styleOf(it);
+  return names.length > 1 ? h3(t('Gaya')) + choices('style', names.map((name, id) => ({ id, name })), s => s.id === now) : '';
+}
+function gapFields(it) {
+  const gaps = M.wallGaps(app.p, it);
+  if (!gaps.length) return '';
+  const field = (g, i) => numberField('i-g' + i, t('Dinding {0}', g.f.label), Math.max(0, g.gap), v => setGap(it, g, v));
+  return h3(t('Jarak ke dinding (mm)')) + grid(2, ...gaps.map(field));
+}
+function itemPanel(it) {
+  const size = (key, label) => numberField('i-' + key, label, it[key], v => resize(it, key, v));
+  const problems = app.issues.filter(i => i.ids.includes(it.id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`);
+  setters['i-note'] = v => { it.note = v.trim().slice(0, 300); };
+  const example = t('Contoh: laminate matt, engsel soft-close');
+  const noteField = `<label>${t('Nota')}<textarea id="i-note" maxlength="300" placeholder="${example}">`
+    + `${esc(it.note)}</textarea></label>`;
+  return `<h2>${esc(nameOf(it.name))}</h2>` + problems.join('') + grid(3,
+    size('w', t('Lebar')), size('h', t('Tinggi')), size('d', t('Dalam')),
+    numberField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
+    numberField('i-rot', t('Pusing °'), it.rot, v => { it.rot = (limit(v, -360, 720, it.rot) + 360) % 360; }, 'step="1"'),
+  ) + stylePicker(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + note(esc(nameOf(finishOf(it.color).name)))
+    + (it.bays ? cabinetEditor(it) : '') + gapFields(it) + h3(t('Untuk tukang'))
+    + stack(textField('i-name', t('Nama pada lukisan'), nameOf(it.name), v => { it.name = typedName(v, it.name); }), noteField);
+}
+
+/* ---------- lukis dan simpan ---------- */
+const PANEL = { item: itemPanel, wall: wallPanel, open: openingPanel, room: roomPanel };
+const fields = () => [...$('props').querySelectorAll('button,input,select,textarea')];
+
+export function drawPanel() {
+  if (wiringActive()) return drawWiringPanel();
+  const active = document.activeElement;
+  if (held?.isConnected && active === held) return; // senarai atau pemilih warna sedang terbuka: jangan ganti di bawah jari
+  const props = $('props'), index = fields().indexOf(active), top = props.scrollTop, target = selected();
+  for (const k in setters) delete setters[k];
+  props.innerHTML = `<button class="shut" data-shut>${t('Tutup')}</button>` + (target ? PANEL[app.sel.kind](target) : projectPanel());
+  props.scrollTop = top;
+  if (index < 0) return;
+  const focus = active.id ? $(active.id) : fields()[index]; // medan yang sama selepas panel dibina semula
+  focus?.focus({ preventScroll: true });
+  if (focus?.type === 'number') focus.select();
+}
+
+export function setColour(kind, value) {
+  if (kind === 'wc') app.p.wallColor = value;
+  else selected().color = value;
+  commit();
+}
+
+// Medan disimpan selepas jari/tetikus dilepaskan; kalau panel dibina semula semasa butang ditekan, klik pertama hilang.
+let held = null, pressing = false, waiting = false;
+function commitSoon() {
+  waiting = false;
+  setTimeout(commit);
+}
+const inWiring = target => !!target.closest?.('.wiring'); // panel wiring mengurus medannya sendiri
+function press(e) {
+  const on = s => e.target.closest?.(s);
+  pressing = !!on('button,input,select,textarea,label');
+  held = !inWiring(e.target) && on('#props select,#props input[type=color]') || null;
+}
+function release() {
+  pressing = false;
+  if (waiting) commitSoon();
+}
+function change({ target }) {
+  if (inWiring(target)) return;
+  if (target === held) held = null;
+  if (target.type === 'color') return setColour(target.id.slice(2), target.value);
+  if (!setters[target.id]) return;
+  setters[target.id](target.value);
+  if (pressing) waiting = true;
+  else commitSoon();
+}
+function leave({ target }) {
+  if (target !== held) return;
+  held = null;
+  commitSoon();
+}
+export function initPanel() {
+  addEventListener('pointerdown', press, true);
+  addEventListener('pointerup', release, true);
+  addEventListener('pointercancel', release, true);
+  $('props').addEventListener('change', change);
+  $('props').addEventListener('focusout', leave);
+  $('props').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+}

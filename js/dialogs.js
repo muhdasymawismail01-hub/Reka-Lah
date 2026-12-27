@@ -1,0 +1,133 @@
+// Dialog projek dan dialog sudut kamera.
+import * as M from './model.js';
+import { $, esc, say } from './dom.js';
+import { t, locale } from './i18n.js';
+import { nameOf } from './catalog.js';
+import { app, commit, openProject, setTool } from './state.js';
+import { show } from './views.js';
+import { saveProject } from './save.js';
+import { numberField, limit, typedName } from './panels.js';
+import * as store from './store.js';
+
+const MAX_FILE = 5e6; // bait
+let build = null; // pembina dialog yang sedang dibuka
+
+// Fokus pada tajuk, bukan medan pertama, supaya papan kekunci tablet tidak terbuka.
+const heading = text => `<h2 tabindex="-1" autofocus style="outline:0">${text}</h2>`;
+const btn = (attr, label, cls = 'btn') => `<button class="${cls}" ${attr}>${label}</button>`;
+const note = text => `<p class="note">${text}</p>`;
+const row = (...buttons) => `<div class="row">${buttons.join('')}</div>`;
+
+function openDialog(builder) {
+  build = builder;
+  $('dlg').innerHTML = build();
+  if (!$('dlg').open) $('dlg').showModal();
+}
+export function redrawDialog() { if ($('dlg').open) $('dlg').innerHTML = build(); }
+
+/* ---------- sudut kamera ---------- */
+function camerasHTML() {
+  const one = (c, i) => `<div class="pl"><label>${t('Nama')}<input data-cn="${i}" value="${esc(nameOf(c.name))}" maxlength="60"></label>`
+    + btn(`data-cd="${i}"`, t('Buang'), 'del') + '</div>';
+  return heading(t('Sudut kamera')) + note(t('Semasa membentang, tekan butang sudut atau Page Down untuk ke sudut seterusnya.'))
+    + app.p.cams.map(one).join('') + `<p>${btn('data-close', t('Siap'), 'btn pri')}</p>`;
+}
+export const cameraDialog = () => openDialog(camerasHTML);
+export function saveCamera() {
+  app.p.cams.push({ id: M.uid(), name: 'Sudut ' + (app.p.cams.length + 1), ...app.view3d.getCam() });
+  commit();
+  cameraDialog();
+}
+function deleteCamera(i) {
+  app.p.cams.splice(i, 1);
+  commit();
+  if (app.p.cams.length) redrawDialog();
+  else $('dlg').close();
+}
+
+/* ---------- projek ---------- */
+function savedProject(q) {
+  const now = q.id === app.p.id, name = nameOf(q.name);
+  const time = q.time ? ' · ' + new Date(q.time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  return `<div class="pl"><button data-open-p="${esc(q.id)}">${esc(now ? t('{0} (sedang dibuka)', name) : name)}`
+    + `<small>${esc(nameOf(q.client) || t('Tiada nama client'))}${time}</small></button>`
+    + (now ? '' : btn(`data-del-p="${esc(q.id)}"`, t('Buang'), 'del')) + '</div>';
+}
+function projectsHTML() {
+  const size = numberField('n-w', t('Lebar'), 4000) + numberField('n-d', t('Panjang'), 3500) + numberField('n-h', t('Tinggi siling'), 2700);
+  return heading(t('Projek')) + `<h3 style="margin-top:0">${t('Bilik baru')}</h3><div class="stackd">`
+    + `<label>${t('Nama projek')}<input id="n-name" value="${t('Projek baru')}" maxlength="80"></label><div class="g3">${size}</div>`
+    + row(btn('data-new="rect"', t('Buat bilik'), 'btn pri'), btn('data-new="blank"', t('Lukis dinding sendiri'))) + '</div>'
+    + `<h3>${t('Simpanan dalam browser ini')}</h3>` + (store.projectList().map(savedProject).join('') || note(t('Tiada')))
+    + `<h3>${t('Fail projek')}</h3>`
+    + row(btn('data-exp', t('Simpan fail projek')), btn('data-imp', t('Buka fail projek')), btn('data-sample', t('Buka contoh')))
+    + note(t('Simpan fail projek untuk salinan selamat, atau untuk buka di komputer lain.'))
+    + `<input type="file" id="file" accept=".json,application/json" hidden><p>${btn('data-close', t('Tutup'))}</p>`;
+}
+const projectDialog = () => openDialog(projectsHTML);
+
+function newProject(kind) {
+  const size = (id, lo, hi, old) => limit($(id).value, lo, hi, old), name = typedName($('n-name').value, 'Projek baru');
+  const w = size('n-w', 500, 50000, 4000), d = size('n-d', 500, 50000, 3500), h = size('n-h', 1800, 6000, 2700);
+  if (kind === 'rect') openProject(M.rectProject(name, w, d, h), true);
+  else openProject({ ...M.emptyProject(name), height: h }, true);
+  $('dlg').close();
+  show('pelan');
+  if (kind === 'blank') setTool('dinding');
+}
+function openSaved(id) {
+  try {
+    openProject(M.parseProject(store.readProject(id)));
+    $('dlg').close();
+  } catch (e) { say(e.message); }
+}
+function deleteSaved(id, button) {
+  if (!button.dataset.sure) { // tekan sekali lagi untuk mengesahkan
+    button.dataset.sure = 1;
+    button.textContent = t('Pasti buang?');
+    return;
+  }
+  store.deleteProject(id);
+  projectDialog();
+}
+function openSample() {
+  openProject(M.sampleProject(), true);
+  $('dlg').close();
+}
+async function openFile(input) {
+  const file = input.files[0]; if (!file) return;
+  try {
+    if (file.size > MAX_FILE) throw new Error(t('Fail projek ini terlalu besar.'));
+    const p = M.parseProject(await file.text());
+    if (store.readProject(p.id)) p.id = M.uid(); // jangan tindih projek yang sudah disimpan
+    openProject(p, true);
+    $('dlg').close();
+    say(t('Projek dibuka.'));
+  } catch (e) {
+    say(e.message, 5000);
+    input.value = ''; // fail yang sama boleh dipilih semula
+  }
+}
+function renameCamera(input) {
+  const c = app.p.cams[+input.dataset.cn];
+  c.name = typedName(input.value, c.name);
+  commit();
+}
+
+const CLICK = {
+  close: () => $('dlg').close(), cd: i => deleteCamera(+i), new: newProject, openP: openSaved, delP: deleteSaved,
+  exp: saveProject, imp: () => $('file').click(), sample: openSample,
+};
+export function initDialogs() {
+  const dlg = $('dlg');
+  $('projBtn').onclick = projectDialog;
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) return dlg.close(); // latar gelap
+    const data = e.target.closest('button')?.dataset, key = Object.keys(CLICK).find(k => k in (data || {}));
+    if (key) CLICK[key](data[key], e.target.closest('button'));
+  });
+  dlg.addEventListener('change', ({ target }) => {
+    if (target.dataset.cn) renameCamera(target);
+    if (target.id === 'file') openFile(target);
+  });
+}

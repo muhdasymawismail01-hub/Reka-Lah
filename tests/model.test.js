@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import * as M from '../js/model.js'; import { CATALOG } from '../js/catalog.js';
+import { readFileSync } from 'node:fs'; import { hasEN, setLang } from '../js/i18n.js';
+import * as M from '../js/model.js'; import { CATALOG, CATS, FINISHES, FLOORS, BAYS, nameOf } from '../js/catalog.js';
 const near = (a, b) => assert.ok(Math.abs(a - b) <= 1, `${a} ≈ ${b}`);
 
 test('bilik segi empat: ukuran dalaman tepat', () => {
@@ -52,8 +53,81 @@ test('lebar bahagian kabinet sentiasa berjumlah sama', () => {
   for (const d of CATALOG.filter(d => d.bays)) { const c = M.newItem(p, d.id, 0, 0), { fronts, y0, y1 } = M.cabinetParts(c); for (const f of fronts) assert.ok(f.x >= 0 && f.x + f.w <= c.w + .01 && f.y >= y0 - .01 && f.y + f.h <= y1 + .01, d.id); }
 });
 test('fail projek: pergi balik sama; fail rosak ditolak; nilai pelik dibersihkan', () => {
-  const p = M.sampleProject(); assert.deepEqual(M.parseProject(JSON.stringify(p)), p);
+  const p = M.sampleProject(); p.cams[0].aspect = 1.7; p.items[0].style = 1; assert.deepEqual(M.parseProject(JSON.stringify(p)), p); assert.ok(!('aspect' in M.parseProject(JSON.stringify(p)).cams[1]));
   for (const t of ['', '{}', 'null', '{"v":1}', '[1]']) assert.throws(() => M.parseProject(t), /bukan fail projek/);
   const bad = M.sampleProject(); bad.items[0].color = '"><script>'; bad.items[1].w = 'NaN'; bad.items[2].type = 'ghost'; bad.id = '<b>';
   const q = M.parseProject(JSON.stringify(bad)); assert.equal(q.items[0].color, 'putih'); assert.equal(q.items[1].w, 500); assert.equal(q.items.length, p.items.length - 1); assert.doesNotMatch(q.id, /</);
+});
+test('panjang ditaip = panjang dalaman, termasuk bentuk L dan dinding serong', () => {
+  const draw = (start, S) => { const p = M.emptyProject(), path = M.pathStart(p, start); let at = start; for (const [dx, dy, n] of S) at = M.drawPath(p, path, [at[0] + dx * 1000, at[1] + dy * 1000], n); return M.rooms(p); };
+  const L = [[1, 0, 5000], [0, 1, 2000], [-1, 0, 3000], [0, 1, 2000], [-1, 0, 2000], [0, -1, 4000]];
+  for (let i = 0; i < 6; i++) for (const m of [1, -1]) { // setiap bucu permulaan, dua arah pusingan
+    const R = draw([1000, 1000], [...L.slice(i), ...L.slice(0, i)].map(([x, y, n]) => [x * m, y, n])); assert.equal(R.length, 1, `mula ${i} arah ${m}`);
+    assert.deepEqual(R[0].faces.map(f => f.len).sort(), L.map(q => q[2]).sort());
+  }
+  const p = M.emptyProject(), path = M.pathStart(p, [0, 0]); let at = [0, 0]; for (const q of [[1000, 0, 3000], [1000, 1000, 2000], [0, 1000, 2500]]) at = M.drawPath(p, path, [at[0] + q[0], at[1] + q[1]], q[2]);
+  M.drawPath(p, path, [0, at[1]]); M.drawPath(p, path, [0, 0]); const F = M.rooms(p)[0].faces.map(f => f.len); near(F[0], 3000); near(F[1], 2000); near(F[2], 2500);
+});
+test('taip panjang dari dinding ke dinding tebal', () => {
+  const p = M.rectProject('x', 5000, 4000, 2700); p.walls[2].t = 200; const path = M.pathStart(p, [2000, -50]); M.drawPath(p, path, [2000, 1000], 3950); assert.equal(M.rooms(p).length, 2);
+});
+test('bukaan: jarak kiri tepat dengan lebar ganjil; siling direndahkan', () => {
+  const p = M.rectProject('x', 4000, 3000, 2700), o = { id: 'o', wall: p.walls[0].id, kind: 'window', pos: 50 + 333 + 452.5, w: 905, h: 1200, sill: 2300 }; p.openings.push(o); M.clampOpening(p, o); assert.equal(M.openingsOnFace(p, M.allFaces(p)[0])[0].s - 452.5, 333);
+  p.height = 1800; M.clampOpening(p, o); assert.deepEqual([o.sill, o.h], [1500, 300]);
+});
+test('barang panjang dipegang di hujung boleh dibawa ke dinding sebelah', () => {
+  const p = M.rectProject('x', 5000, 4000, 2700), it = M.newItem(p, 'wardrobe', 1200, 300), s = M.snapItem(p, it, 1150, 2200, false, [1000, 0, 0]); assert.deepEqual([s.x, s.rot], [300, 270]);
+});
+test('keepIn menolak barang keluar dari dinding tetapi tidak ke dinding lain', () => {
+  const p = M.rectProject('x', 5000, 4000, 2700), it = M.newItem(p, 'basecab', 900, 300), g = M.wallGaps(p, it); it.w = 2400; M.keepIn(p, it, g); assert.deepEqual([it.x, it.y], [1200, 300]);
+  it.w = 6000; M.keepIn(p, it, M.wallGaps(p, { ...it, w: 2400 })); assert.equal(it.y, 300);
+});
+test('lebar rak ikut panel luar (18) dan separuh pembahagi (9)', () => {
+  const it = M.newItem(M.emptyProject(), 'wardrobe', 0, 0), S = i => M.cabinetParts(it).fronts.find(f => f.t === 'shelf' && f.bay === i);
+  assert.deepEqual([0, 1, 2].map(i => [S(i).x, S(i).w]), [[18, 773], [809, 782], [1609, 773]]); it.bays.length = 1; assert.equal(S(0).w, 2400 - 36);
+});
+test('import: id berganda, jenis salah dan fail terlalu besar', () => {
+  const p = M.sampleProject(); p.items[1].id = p.items[0].id; p.items[2].id = ['a']; p.items[3].color = 'red'; p.rooms[0].floor = 'x'; const q = M.parseProject(JSON.stringify(p));
+  assert.equal(new Set(q.items.map(i => i.id)).size, q.items.length); assert.ok(q.items.every(i => typeof i.id === 'string')); assert.equal(q.items[3].color, 'putih'); assert.equal(q.rooms[0].floor, 'oak');
+  p.items.forEach((i, k) => i.style = ['1', 1.5, -1, null, 99][k]); assert.ok(M.parseProject(JSON.stringify(p)).items.every(i => !('style' in i)));
+  p.walls = Array(3000).fill(p.walls[0]); assert.throws(() => M.parseProject(JSON.stringify(p)), /terlalu besar/);
+});
+test('semakan satu barang sama dengan semakan penuh', () => {
+  const p = M.sampleProject(); p.items[4].x += 1500; p.items[9].y += 200; const all = M.issues(p); assert.ok(all.length); for (const it of p.items) assert.deepEqual(M.issues(p, it.id), all.filter(i => i.ids.includes(it.id)));
+});
+test('dwibahasa: semua nama ada terjemahan; data projek tidak berubah', () => {
+  for (const s of [...CATALOG, ...FINISHES, ...FLOORS].map(q => q.name).concat(CATS, Object.values(BAYS).flatMap(b => [b.name, b.n, b.m]).filter(Boolean))) assert.ok(hasEN(s), s);
+  const p = M.sampleProject(), was = JSON.stringify(p); p.items[0].name = 'Kabinet Pn. Siti';
+  try {
+    setLang('en'); assert.equal(M.rooms(p)[0].name, 'Ruang tamu'); assert.equal(nameOf(M.rooms(p)[0].name), 'Living room'); assert.equal(nameOf('Bilik 2'), 'Room 2'); assert.equal(nameOf(p.items[0].name), 'Kabinet Pn. Siti'); assert.equal(nameOf('Kaki'), 'Kaki');
+    p.items.push(M.newItem(p, 'plant', p.items[0].x, p.items[0].y)); assert.match(M.issues(p)[0].msg, /^Kabinet Pn. Siti overlaps Plant$/); assert.equal(p.items.pop().name, 'Pokok'); assert.throws(() => M.parseProject('x'), /not a project file/);
+    p.items[0].name = 'Kabinet TV'; assert.equal(JSON.stringify(p), was);
+  } finally { setLang('ms'); }
+});
+test('dwibahasa: setiap teks yang dihantar ke t() ada dalam kamus', async () => {
+  await import('../js/ui-text.js');
+  const src = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), miss = [];
+  const dict = src('plan'); // plan.js perlukan DOM semasa diimport bersama, jadi kamusnya dibaca sebagai teks
+  const FILES = ['bars', 'panels', 'dialogs', 'views', 'save', 'state', 'present', 'catalogue-ui', 'plan', 'plan-draw', 'project', 'items'];
+  for (const f of FILES) {
+    // t('…'), t(x ? '…' : '…'), dan add(…, '{0} …') dalam items.js
+    const calls = src(f).matchAll(/\bt\((?:[^'()`]*(?:'\w+' )?\? )?'((?:[^'\\]|\\.)*)'(?: : '((?:[^'\\]|\\.)*)')?|\badd\(\[[^\]]*\], '([^']+)'/g);
+    const texts = [...calls].flatMap(m => [m[1], m[2], m[3]]).filter(Boolean);
+    assert.ok(texts.length > 0, f + ': tiada teks dijumpai');
+    miss.push(...texts.filter(k => !hasEN(k) && !dict.includes(`'${k}': '`)).map(k => f + ': ' + k));
+  }
+  assert.deepEqual(miss, []);
+});
+test('wiring: titik ikut dinding yang dipecah, kekal selepas simpan dan buka', () => {
+  const p = M.rectProject('Uji', 4000, 3000, 2700), w = p.walls[0], at = () => {
+    const q = p.elec.points[0], v = M.wallById(p, q.wall);
+    return M.round(M.along(v.a, M.wallDir(v), q.pos));
+  };
+  p.elec = { drop: 200, circuits: [{ id: 'c1', name: 'Soket', color: '#1565c0' }], points: [{ id: 'q1', kind: 'soket', wall: w.id, pos: 3000, side: 1, h: 300, gang: 2, circuit: 'c1' }] };
+  const before = at();
+  M.addWall(p, [1500, -50], [1500, 3050]);
+  assert.notEqual(p.elec.points[0].wall, w.id); assert.deepEqual(at(), before);
+  const q = M.parseProject(JSON.stringify(p));
+  assert.equal(q.elec.points.length, 1); assert.deepEqual(M.parseProject(JSON.stringify(q)).elec, q.elec);
+  assert.ok(!('elec' in M.parseProject(JSON.stringify({ ...p, elec: 'rosak' }))));
 });

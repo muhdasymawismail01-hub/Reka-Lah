@@ -1,4 +1,6 @@
 // Katalog perabot. Semua ukuran dalam mm. Tiada DOM atau three.js di sini.
+// Nama dalam BM ialah kunci dan disimpan dalam projek; terjemah semasa memapar sahaja (t atau nameOf).
+import { t, addEN } from './i18n.js';
 
 export const FINISHES = [
   { id: 'putih', name: 'Putih', hex: '#f3f1ec' },
@@ -26,11 +28,11 @@ export const WALLCOLORS = ['#f4f1ea', '#ffffff', '#ddd6ca', '#c9cfc4', '#b9c6cf'
 
 // Jenis bahagian kabinet: n dan m ialah dua kiraan yang boleh diubah.
 export const BAYS = {
-  pintu: { name: 'Pintu', n: 'Pintu', m: 'Rak dalam' },
-  laci: { name: 'Laci', n: 'Laci' },
-  rak: { name: 'Rak terbuka', n: 'Rak' },
-  raklaci: { name: 'Rak + laci bawah', n: 'Rak', m: 'Laci' },
-  lacipintu: { name: 'Laci atas + pintu', n: 'Pintu', m: 'Laci' },
+  pintu: { name: 'Pintu', n: 'Bil. pintu', m: 'Rak dalam' },
+  laci: { name: 'Laci', n: 'Bil. laci' },
+  rak: { name: 'Rak terbuka', n: 'Bil. rak' },
+  raklaci: { name: 'Rak + laci bawah', n: 'Bil. rak', m: 'Bil. laci' },
+  lacipintu: { name: 'Laci atas + pintu', n: 'Bil. pintu', m: 'Bil. laci' },
 };
 const B = (k, n, m = 0, w = 0) => ({ k, n, m, w });
 
@@ -88,34 +90,71 @@ export const CATALOG = [
   { id: 'curtain', name: 'Langsir', cat: HI, w: 2000, d: 120, h: 2500, color: 'krim', wall: 1, flat: 1, hang: 1, b: 'curtain' },
   { id: 'art', name: 'Gambar dinding', cat: HI, w: 800, d: 30, h: 1000, z: 1100, color: 'terakota', wall: 1, hang: 1, b: 'art' },
 ];
+// Nama Inggeris bagi semua nama lalai. Carian katalog menggunakannya dalam kedua-dua bahasa.
+export const EN_NAMES = {
+  'Putih': 'White', 'Krim': 'Cream', 'Kelabu': 'Grey', 'Arang': 'Charcoal', 'Hitam': 'Black', 'Hijau sage': 'Sage green', 'Biru navy': 'Navy blue', 'Terakota': 'Terracotta', 'Mustard': 'Mustard', 'Kayu oak': 'Oak', 'Kayu walnut': 'Walnut', 'Kayu jati': 'Teak',
+  'Jubin putih': 'White tiles', 'Jubin kelabu': 'Grey tiles', 'Marmar': 'Marble', 'Simen': 'Cement', 'Karpet': 'Carpet',
+  'Kabinet built-in': 'Built-in cabinets', 'Ruang tamu': 'Living room', 'Makan': 'Dining', 'Bilik tidur': 'Bedroom', 'Dapur': 'Kitchen', 'Bilik air': 'Bathroom', 'Kerja': 'Work', 'Lampu & hiasan': 'Lighting & decor',
+  'Almari baju': 'Wardrobe', 'Kabinet bawah': 'Kitchen base cabinet', 'Kabinet atas': 'Wall-hung cabinet', 'Kabinet tinggi': 'Tall cabinet', 'Kabinet TV': 'TV cabinet', 'Rak buku': 'Bookshelf', 'Island dapur': 'Kitchen island',
+  'Sofa 3 tempat': '3-seater sofa', 'Sofa 2 tempat': '2-seater sofa', 'Sofa L': 'L-shaped sofa', 'Kerusi santai': 'Armchair', 'Meja kopi': 'Coffee table', 'Meja kopi bulat': 'Round coffee table', 'TV dinding': 'Wall-mounted TV',
+  'Meja makan': 'Dining table', 'Meja makan bulat': 'Round dining table', 'Kerusi makan': 'Dining chair', 'Kerusi bar': 'Bar stool', 'Katil king': 'King bed', 'Katil queen': 'Queen bed', 'Katil bujang': 'Single bed', 'Meja sisi': 'Bedside table', 'Meja solek': 'Dressing table', 'Cermin': 'Mirror',
+  'Peti sejuk': 'Fridge', 'Dapur masak': 'Hob', 'Hood': 'Cooker hood', 'Sinki dapur': 'Kitchen sink', 'Tandas duduk': 'Toilet', 'Sinki basuh muka': 'Wash basin', 'Ruang shower': 'Shower', 'Meja kerja': 'Desk', 'Kerusi pejabat': 'Office chair',
+  'Lampu gantung': 'Pendant light', 'Lampu lantai': 'Floor lamp', 'Lampu siling': 'Ceiling light', 'Karpet bulat': 'Round rug', 'Pokok': 'Plant', 'Langsir': 'Curtain', 'Gambar dinding': 'Wall art',
+  'Projek baru': 'New project', 'Projek': 'Project', 'Contoh: Apartmen Seri': 'Sample: Seri Apartment', 'Client contoh': 'Sample client', 'Keseluruhan': 'Overview', 'Dari pintu masuk': 'From the entrance',
+};
+addEN(EN_NAMES);
+addEN({
+  'Bilik {0}': 'Room {0}', 'Warna {0}': 'Colour {0}', 'Sudut {0}': 'View {0}', 'Cat {0}': 'Paint {0}',
+  'Pintu': 'Door', 'Laci': 'Drawers', 'Rak terbuka': 'Open shelves', 'Rak + laci bawah': 'Shelves + drawers below', 'Laci atas + pintu': 'Drawers above + doors', 'Bil. pintu': 'Doors', 'Bil. laci': 'Drawers', 'Bil. rak': 'Shelves', 'Rak dalam': 'Inner shelves',
+});
+// Nama lalai atau nama yang dijana ('Bilik 3', 'Warna #aabbcc') dipapar ikut bahasa; nama yang ditaip pengguna kekal.
+export function nameOf(s) {
+  const made = /^(Bilik|Warna|Sudut|Cat) (\d+|#[0-9a-f]+)$/i.exec(s);
+  if (made) return t(made[1] + ' {0}', made[2]);
+  return Object.hasOwn(EN_NAMES, s ?? '') ? t(s) : String(s ?? '');
+}
 export const defOf = t => CATALOG.find(d => d.id === t);
 
 // Simbol pandangan atas, dalam koordinat barang (0,0 di tengah, depan ke arah +y).
-// ['r',x,y,w,h] segi empat · ['c',x,y,r] bulatan · ['l',x1,y1,x2,y2] garis
+// ['r',x,y,w,h] segi empat · ['c',x,y,r] bulatan · ['l',x1,y1,x2,y2] garis · ['p',titik] poligon
 export function symbol(it) {
-  const { w, d } = it, x = -w / 2, y = -d / 2, b = defOf(it.type).b, out = [];
-  const R = (...a) => out.push(['r', ...a]), C = (...a) => out.push(['c', ...a]), L = (...a) => out.push(['l', ...a]);
-  const arm = Math.min(180, w * .16), back = Math.min(220, d * .26), n = defOf(it.type).seats || 1;
-  if (b === 'round' || b === 'rugR' || b === 'stool') { C(0, 0, Math.min(w, d) / 2); return out; }
-  if (b === 'pendant' || b === 'downlight' || b === 'floorlamp') { const r = Math.min(w, d) / 2; C(0, 0, r); L(-r, 0, r, 0); L(0, -r, 0, r); return out; }
-  if (b === 'plant') { const r = Math.min(w, d) / 2; C(0, 0, r); C(0, 0, r * .4); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; L(Math.cos(a) * r * .4, Math.sin(a) * r * .4, Math.cos(a) * r, Math.sin(a) * r); } return out; }
-  if (b === 'sofaL') {
-    const s = Math.min(950, d), c = Math.min(950, w / 2);
-    out.push(['p', [[x, y], [x + w, y], [x + w, y + d], [x + w - c, y + d], [x + w - c, y + s], [x, y + s]]]);
-    L(x + arm, y + back, x + w - arm, y + back); L(x + arm, y, x + arm, y + s); L(x + w - c, y + back, x + w - c, y + s);
-    return out;
-  }
-  R(x, y, w, d);
-  if (b === 'sofa') { R(x, y, arm, d); R(x + w - arm, y, arm, d); L(x + arm, y + back, x + w - arm, y + back); for (let i = 1; i < n; i++) { const q = x + arm + (w - 2 * arm) * i / n; L(q, y + back, q, y + d); } }
-  if (b === 'bed') { const two = w > 1300, pw = two ? w / 2 - 120 : w - 200; R(x + 80, y + 120, pw, 380); if (two) R(x + w - 80 - pw, y + 120, pw, 380); L(x, y + 680, x + w, y + 680); }
-  if (b === 'chair' || b === 'office') R(x, y, w, d * .16);
-  if (b === 'cabinet') { L(x, y + d - 20, x + w, y + d - 20); if (it.h > 1400 || it.z > 1000) { L(x, y, x + w, y + d - 20); } }
-  if (b === 'hob') [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => C(i * w * .22, j * d * .2, Math.min(w, d) * .13));
-  if (b === 'sink') { R(x + w * .2, y + d * .25, w * .6, d * .55); C(0, y + d * .14, 25); }
-  if (b === 'fridge') L(x, y + d - 60, x + w, y + d - 60);
-  if (b === 'toilet') { L(x, y + d * .28, x + w, y + d * .28); C(0, y + d * .28 + w * .5 + 40, w * .42); }
-  if (b === 'shower') { L(x, y, x + w, y + d); L(x + w, y, x, y + d); }
-  if (b === 'desk') L(x, y + d - 40, x + w, y + d - 40);
-  if (b === 'rug') R(x + 80, y + 80, w - 160, d - 160);
-  return out;
+  const { w, d } = it, def = defOf(it.type), x = -w / 2, y = -d / 2, r = Math.min(w, d) / 2;
+  const back = Math.min(220, d * .26), arm = Math.min(180, w * .16);
+  const rect = (...a) => ['r', ...a], circle = (...a) => ['c', ...a], line = (...a) => ['l', ...a], body = rect(x, y, w, d);
+  const across = at => line(x, at, x + w, at); // garis melintang seluruh lebar
+  const round = () => [circle(0, 0, r)], lamp = () => [circle(0, 0, r), line(-r, 0, r, 0), line(0, -r, 0, r)];
+  const chair = () => [body, rect(x, y, w, d * .16)];
+  const SHAPE = {
+    round, rugR: round, stool: round, pendant: lamp, downlight: lamp, floorlamp: lamp, chair, office: chair,
+    plant() {
+      const leaf = i => { const c = Math.cos(i * Math.PI / 3) * r, s = Math.sin(i * Math.PI / 3) * r; return line(c * .4, s * .4, c, s); };
+      return [circle(0, 0, r), circle(0, 0, r * .4), ...[0, 1, 2, 3, 4, 5].map(leaf)];
+    },
+    sofaL() {
+      const s = Math.min(950, d), c = Math.min(950, w / 2), inner = x + w - c;
+      return [
+        ['p', [[x, y], [x + w, y], [x + w, y + d], [inner, y + d], [inner, y + s], [x, y + s]]],
+        line(x + arm, y + back, x + w - arm, y + back), line(x + arm, y, x + arm, y + s), line(inner, y + back, inner, y + s),
+      ];
+    },
+    sofa() {
+      const n = def.seats || 1, seat = line(x + arm, y + back, x + w - arm, y + back);
+      const out = [body, rect(x, y, arm, d), rect(x + w - arm, y, arm, d), seat];
+      for (let i = 1; i < n; i++) { const q = x + arm + (w - 2 * arm) * i / n; out.push(line(q, y + back, q, y + d)); }
+      return out;
+    },
+    bed() {
+      const two = w > 1300, pw = two ? w / 2 - 120 : w - 200;
+      return [body, rect(x + 80, y + 120, pw, 380), ...(two ? [rect(x + w - 80 - pw, y + 120, pw, 380)] : []), across(y + 680)];
+    },
+    cabinet: () => [body, across(y + d - 20), ...(it.h > 1400 || it.z > 1000 ? [line(x, y, x + w, y + d - 20)] : [])],
+    hob: () => [body, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => circle(i * w * .22, j * d * .2, r * .26))],
+    sink: () => [body, rect(x + w * .2, y + d * .25, w * .6, d * .55), circle(0, y + d * .14, 25)],
+    fridge: () => [body, across(y + d - 60)],
+    toilet: () => [body, across(y + d * .28), circle(0, y + d * .28 + w * .5 + 40, w * .42)],
+    shower: () => [body, line(x, y, x + w, y + d), line(x + w, y, x, y + d)],
+    desk: () => [body, across(y + d - 40)],
+    rug: () => [body, rect(x + 80, y + 80, w - 160, d - 160)],
+  };
+  return SHAPE[def.b]?.() || [body];
 }
