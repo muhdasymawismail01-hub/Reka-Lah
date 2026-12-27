@@ -115,7 +115,7 @@ export function cleanElec(p) {
 // Setiap dinding ada dua muka. Muka disambung di penjuru dengan cara sama seperti rooms(), jadi laluan menyusur dinding bilik.
 let gm = {};
 function graph(p) {
-  const key = JSON.stringify([p.walls, p.rooms]); if (gm.key === key) return gm.val;
+  const key = JSON.stringify([p.walls, p.rooms]); if (gm.key === key && gm.walls === p.walls) return gm.val; // undo memberi objek dinding baharu
   const R = rooms(p), H = p.walls.flatMap(w => { const d = wallDir(w), L = wallLen(w); return [1, -1].map(side => ({ w, side, L, d, n: [-d[1] * side, d[0] * side], a: side > 0 ? w.a : w.b, b: side > 0 ? w.b : w.a, dir: [d[0] * side, d[1] * side] })); });
   const ang = v => Math.atan2(v[1], v[0]), map = new Map(H.map(h => [h.w.id + '|' + h.side, h]));
   for (const h of H) {
@@ -134,7 +134,7 @@ function graph(p) {
     const soft = q => q.w !== h.w && Math.abs(cross(h.dir, q.dir)) < .05; [h.softLo, h.softHi] = h.side > 0 ? [soft(h.prev), soft(h.next)] : [soft(h.next), soft(h.prev)];
     const m = at(h, (h.lo + h.hi) / 2, 25); h.room = R.find(r => inside(m, r.poly)) || null;
   }
-  const val = { H, R, of: q => map.get(q.wall + '|' + q.side), key: k => map.get(k) }; gm = { key, val }; return val;
+  const val = { H, R, of: q => map.get(q.wall + '|' + q.side), key: k => map.get(k) }; gm = { key, walls: p.walls, val }; return val;
 }
 function at(h, pos, inset = 0) { const k = h.w.t / 2 + inset; return [h.w.a[0] + h.d[0] * pos + h.n[0] * k, h.w.a[1] + h.d[1] * pos + h.n[1] * k]; }
 
@@ -173,7 +173,7 @@ function dropOf(p, h, q, Z) {
 const OUT = 5, THRU = 400, JUMP = 600, SHARE = .9; // kos: elak luar rumah, elak tembus dinding, elak lompat bukaan, suka kongsi laluan litar lain
 let sm = {};
 function solve(p) {
-  const e = p.elec, key = JSON.stringify([p.walls, p.openings, p.height, p.rooms, e]); if (sm.key === key) return sm.val;
+  const e = p.elec, key = JSON.stringify([p.walls, p.openings, p.height, p.rooms, e]); if (sm.key === key && sm.walls === p.walls) return sm.val;
   const G = graph(p), Z = p.height - e.drop, N = [], W = p.walls, live = e.points.filter(q => !isCeil(q) && G.of(q) && (q.circuit || q.kind === 'db'));
   // bukaan setinggi aras laluan (contoh pintu penuh ke siling): paip naik dan melintas atas siling
   const tall = new Map(W.map(w => [w, spans(p, w).filter(o => o.z1 > Z - 20 && o.z0 < Z + 20).map(o => [o.s0 - SIDE, o.s1 + SIDE])])), inTall = (w, u) => tall.get(w).some(([a, b]) => u > a + 1 && u < b - 1);
@@ -238,7 +238,7 @@ function solve(p) {
   }
   // lorong paparan: dua litar yang berkongsi mana-mana muka dinding tak guna lorong sama
   out.forEach((r, i) => { r.faces = new Set([...r.G].filter(g => g.k === 'dinding').map(g => g.h)); const bad = new Set(out.slice(0, i).filter(q => [...r.faces].some(h => q.faces.has(h))).map(q => q.lane)); r.lane = 0; while (bad.has(r.lane)) r.lane++; });
-  const val = { out, term, db, Z, H: p.height }; sm = { key, val }; return val;
+  const val = { out, term, db, Z, H: p.height }; sm = { key, walls: p.walls, val }; return val;
 }
 function heap() {
   const h = [];

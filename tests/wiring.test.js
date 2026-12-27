@@ -124,3 +124,14 @@ test('rumah 15 x 9 m dengan 80 titik kekal laju', () => {
   for (let i = 0; i < 80; i++) { const w = p.walls[i % p.walls.length]; pts.push(i % 5 ? pt(i % 2 ? 'soket' : 'suis', { wall: w.id, side: i % 3 ? 1 : -1, pos: 300 + i * 23 % 2400 }, 'k' + i % 8) : pt('lampu', { x: 700 + i * 170, y: 700 + i * 977 % 7800 }, 'k0')); }
   setup(p, pts, cs); const t0 = performance.now(); W.routes(p); const ms = performance.now() - t0; assert.ok(ms < 600, ms + ' ms'); assert.ok(W.routes(p).every(r => !r.cut.length)); promise(p); promise(p, { gap: 40 }); const t1 = performance.now(); W.checks(p); assert.ok(performance.now() - t1 < 600);
 });
+test('laluan kekal betul selepas undo memberi salinan projek', () => {
+  let p = M.sampleProject();
+  p.elec = W.autoPoints(p);
+  W.routes(p);
+  p = JSON.parse(JSON.stringify(p));
+  p.elec.points.pop();
+  const fresh = JSON.parse(JSON.stringify(p));
+  const lengths = q => W.routes(q).map(r => r.length);
+  assert.deepEqual(lengths(p), lengths(fresh));
+  assert.doesNotThrow(() => W.checks(p));
+});
