@@ -38,3 +38,10 @@
 3. **Keluaran 3:** pelan siling, pelan jubin (corak dan titik mula), jadual cat (kod warna dan luas).
 
 Di luar skop: struktur, asas, bumbung (jurutera dan arkitek).
+
+## Dwibahasa (diminta pengguna, 2026-12-27)
+
+Seluruh app dalam Bahasa Melayu dan Inggeris, ditukar dengan satu butang di bar atas (BM/EN) tanpa muat semula. Pilihan diingat. Bermula dalam BM.
+- Termasuk katalog, amaran, dialog, lukisan dan PDF, render serta wiring. Tiada teks separuh-separuh.
+- Teks Melayu dalam kod ialah kunci; terjemahan didaftar setiap modul melalui `js/i18n.js`.
+- Nama yang ditaip pengguna tidak diubah. Nama lalai (perabot, bilik) diterjemah semasa dipapar, bukan semasa disimpan.
