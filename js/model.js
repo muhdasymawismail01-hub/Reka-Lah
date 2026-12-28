@@ -4,6 +4,7 @@ export * from './geometry.js';
 export * from './rooms.js';
 export * from './walls.js';
 export * from './wallpath.js';
+export * from './surfaces.js';
 export * from './items.js';
 export * from './follow.js';
 export * from './cabinet.js';

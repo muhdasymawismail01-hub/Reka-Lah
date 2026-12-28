@@ -80,7 +80,60 @@ function roomPanel(r) {
   return `<h2>${esc(nameOf(r.name))}</h2>`
     + stack(textField('r-name', t('Nama bilik'), nameOf(r.name), v => M.setRoom(app.p, r, { name: typedName(v, r.name) })))
     + note(esc(t('Luas {0}. Dinding ({1}): {2}.', area(r.area, 2), unitName(), walls)))
-    + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor);
+    + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor) + floorTileFields(r) + ceilingFields(r);
+}
+function floorTileFields(r) {
+  const g = M.floorTiles(r); if (!g) return '';
+  const set = (key, v) => M.setRoom(app.p, r, { tile: { ...g.tile, [key]: v } });
+  return h3(t('Susunan jubin')) + grid(2,
+    lengthField('r-tw', t('Lebar jubin'), g.tile.w, v => set('w', limit(v, 50, 3000, g.tile.w))),
+    lengthField('r-tt', t('Panjang jubin'), g.tile.t, v => set('t', limit(v, 50, 3000, g.tile.t))),
+  ) + '<p></p>' + choices('tile', M.STARTS, s => s.id === g.tile.start) + tileCount(g);
+}
+const tileCount = ({ full, cut, order }) => note(t('{0} keping penuh, {1} dipotong. Beli {2} (termasuk 10% lebih).', full, cut, order));
+// Tukar siling dan bawa lampu siling dalam bilik itu bersama-sama.
+export function setCeil(r, change) {
+  const { p } = app, now = M.ceilingOf(p, r), lamps = p.items.filter(i => defOf(i.type).z === 'top' && M.inside([i.x, i.y], r.poly));
+  const was = lamps.map(i => M.ceilingAt(p, [i.x, i.y])), { k, drop, band, cove } = { ...now, ...r.ceil, ...change };
+  M.setRoom(p, r, { ceil: M.readCeil({ k, drop: drop || undefined, band, cove }) });
+  lamps.forEach((i, n) => { i.z = Math.max(0, i.z + M.ceilingAt(p, [i.x, i.y]) - was[n]); });
+}
+function ceilingFields(r) {
+  const c = r.ceil || { k: 'rata' }, real = M.ceilingOf(app.p, r), ring = c.k === 'kotak';
+  const cove = [{ id: '1', name: 'Ada' }, { id: '0', name: 'Tiada' }];
+  const sizes = c.k === 'rata' ? '' : '<p></p>' + grid(2,
+    lengthField('r-cd', t('Turun dari siling asal'), c.drop, v => setCeil(r, { drop: limit(v, 50, 1000, c.drop) })),
+    ring ? lengthField('r-cb', t('Lebar tepi'), c.band, v => setCeil(r, { band: limit(v, 150, 3000, c.band) })) : '');
+  const light = ring ? h3(t('Lampu tersorok')) + choices('cove', cove, q => q.id === String(+c.cove)) : '';
+  return h3(t('Siling')) + choices('ceil', M.CEILINGS, q => q.id === c.k) + sizes + light
+    + (ring && !real.hole ? note(t('Bilik ini terlalu sempit untuk lebar tepi itu, jadi seluruh siling diturunkan.')) : '');
+}
+// Kemasan satu muka dinding. Butang membawa huruf dinding supaya dua sisi dinding yang dikongsi boleh berbeza.
+function skinFields(f) {
+  const { p } = app, s = M.faceSkin(p, f), L = f.label, set = (key, v) => M.setSkin(p, f, { ...s, [key]: v });
+  const kinds = [{ id: L + ':', name: 'Cat sahaja' }, ...Object.entries(M.SKINS).map(([id, k]) => ({ id: `${L}:${id}`, name: k.name }))];
+  const title = h3(t('Kemasan dinding {0} ({1})', L, esc(nameOf(f.room.name)))) + choices('skin', kinds, k => k.id === `${L}:${s?.k || ''}`);
+  if (!s) return title;
+  const tiled = M.SKINS[s.k].tiled, W = { panel: 'Lebar jalur', wainscot: 'Lebar petak' }[s.k] || 'Lebar jubin';
+  const fields = [
+    lengthField(`s-h${L}`, t('Tinggi (kosong = penuh)'), s.h || '', v => set('h', v === '' ? 0 : limit(v, 100, 6000, s.h))),
+    lengthField(`s-w${L}`, t(W), s.w, v => set('w', limit(v, 20, 3000, s.w))),
+    tiled ? lengthField(`s-t${L}`, t('Tinggi jubin'), s.t, v => set('t', limit(v, 20, 3000, s.t))) : '',
+  ];
+  const colours = `<div data-face="${L}">${swatches('skc', FINISHES, s.color).replace('id="c-skc"', `id="c-skc" data-face-in="${L}"`)}</div>`;
+  const start = tiled ? '<p></p>' + choices('skstart', M.STARTS.map(q => ({ ...q, id: `${L}:${q.id}` })), q => q.id === `${L}:${s.start}`) : '';
+  return title + '<p></p>' + grid(tiled ? 3 : 2, ...fields) + '<p></p>' + colours + start + (tiled ? tileCount(M.wallTiles(p, f)) : '');
+}
+const faceBy = label => M.allFaces(app.p).find(f => f.label === label);
+export function setSkinKind(v) {
+  const [label, k] = v.split(':');
+  M.setSkin(app.p, faceBy(label), k ? M.readSkin({ k }) : null);
+  commit();
+}
+export function changeSkin(label, change) {
+  const f = faceBy(label), s = M.faceSkin(app.p, f);
+  if (s) M.setSkin(app.p, f, { ...s, ...change });
+  commit();
 }
 function wallPanel(w) {
   const { p } = app, inner = M.innerLen(p, w);
@@ -92,6 +145,7 @@ function wallPanel(w) {
     lengthField('w-t', t('Tebal'), w.t, v => M.follow(p, () => { w.t = limit(v, 50, 500, w.t); })),
   ) + h3(t('Warna dinding ini')) + swatches('wone', COLOURS, w.color || p.wallColor)
     + (w.color ? `<p><button class="btn" data-do="wreset">${t('Ikut warna projek')}</button></p>` : '')
+    + M.allFaces(p).filter(f => f.walls.includes(w.id)).map(skinFields).join('')
     + note(t('Seret dinding untuk mengalihnya. Seret bulatan kuning untuk mengubah bucu.'));
 }
 const problems = id => app.issues.filter(i => i.ids.includes(id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`).join('');
@@ -231,6 +285,7 @@ function release() {
 function change({ target }) {
   if (inWiring(target)) return;
   if (target === held) held = null;
+  if (target.dataset.faceIn) return changeSkin(target.dataset.faceIn, { color: target.value });
   if (target.type === 'color') return setColour(target.id.slice(2), target.value);
   if (!setters[target.id]) return;
   setters[target.id](target.dataset.mm === undefined ? target.value : readField(target));

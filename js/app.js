@@ -10,7 +10,7 @@ import * as state from './state.js';
 import { createPlan } from './plan.js';
 import { drawTools, drawHint, redrawHint, drawQuick, drawCams, showTyped } from './bars.js';
 import { show, isView, drawSheets } from './views.js';
-import { drawPanel, initPanel, setColour } from './panels.js';
+import { changeSkin, drawPanel, initPanel, setCeil, setColour, setSkinKind } from './panels.js';
 import { drawCatalogue, initCatalogue, wasDropped } from './catalogue-ui.js';
 import { addItem, duplicate, rotate, remove, setDoor, toggleOpening, toggleLight } from './actions.js';
 import { cameraDialog, helpDialog, saveCamera, initDialogs, redrawDialog } from './dialogs.js';
@@ -86,6 +86,12 @@ const CLICK = {
   door: setDoor,
   style(v) { selected('item').style = +v; commit(); },
   floor(v) { M.setRoom(app.p, selected('room'), { floor: v }); commit(); },
+  tile(v) { const r = selected('room'); M.setRoom(app.p, r, { tile: { ...M.floorTiles(r).tile, start: v } }); commit(); },
+  ceil(k) { setCeil(selected('room'), { k }); commit(); },
+  cove(v) { setCeil(selected('room'), { cove: v === '1' }); commit(); },
+  skin: setSkinKind,
+  skstart(v) { const [label, start] = v.split(':'); changeSkin(label, { start }); },
+  skc: (color, b) => changeSkin(b.closest('[data-face]').dataset.face, { color }),
   issue: id => select({ kind: state.itemById(id) ? 'item' : 'open', id }),
   unit: changeUnit,
   baydel(i) { selected('item').bays.splice(+i, 1); commit(); },
@@ -95,7 +101,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'lenGo') return drawTyped();
   const key = Object.keys(CLICK).find(k => k in b.dataset);
-  if (key) CLICK[key](b.dataset[key]);
+  if (key) CLICK[key](b.dataset[key], b);
 });
 $('undo').onclick = undo;
 $('redo').onclick = redo;

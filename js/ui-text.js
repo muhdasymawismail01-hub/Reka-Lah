@@ -13,7 +13,13 @@ addEN({
   'Klik pada dinding untuk letak tingkap.': 'Click a wall to place a window.',
   'Klik lantai untuk berjalan, seret untuk melihat sekeliling. Kekunci WASD juga boleh.': 'Click the floor to walk, drag to look around. WASD keys work too.',
   'Klik titik seterusnya, atau taip panjang dalaman:': 'Click the next point, or type the inside length:',
-  'Panjang dalaman dinding ({0})': 'Inside wall length ({0})', 'Lukis': 'Draw', 'Pilih banyak': 'Select several',
+  'Panjang dalaman dinding ({0})': 'Inside wall length ({0})', 'Susunan jubin': 'Tile layout', 'Lebar jubin': 'Tile width', 'Panjang jubin': 'Tile length', 'Tinggi jubin': 'Tile height',
+  '{0} keping penuh, {1} dipotong. Beli {2} (termasuk 10% lebih).': '{0} full tiles, {1} cut. Buy {2} (includes 10% extra).',
+  'Siling': 'Ceiling', 'Turun dari siling asal': 'Drop from original ceiling', 'Lebar tepi': 'Border width', 'Lampu tersorok': 'Cove light',
+  'Ada': 'Yes', 'Bilik ini terlalu sempit untuk lebar tepi itu, jadi seluruh siling diturunkan.':
+    'This room is too narrow for that border, so the whole ceiling is lowered.',
+  'Kemasan dinding {0} ({1})': 'Finish of wall {0} ({1})', 'Cat sahaja': 'Paint only', 'Lebar jalur': 'Slat width', 'Lebar petak': 'Panel width',
+  'Tinggi (kosong = penuh)': 'Height (empty = full)', 'Lukis': 'Draw', 'Pilih banyak': 'Select several',
   '{0} barang dipilih': '{0} items selected', 'Barang': 'Items',
   'Ketik setiap barang, atau seret kotak di tempat kosong.': 'Tap each item, or drag a box over empty space.',
   'Seret salah satu untuk mengalih semuanya. Ketik barang untuk tambah atau keluarkan daripada pilihan.':

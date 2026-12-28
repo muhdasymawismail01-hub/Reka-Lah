@@ -3,6 +3,7 @@ import { uid, clone, sub, dot, along, sat, inside } from './geometry.js';
 import { t, addEN } from './i18n.js';
 import { defOf, nameOf } from './catalog.js';
 import { doorName, isDoor } from './doors.js';
+import { ceilingAt } from './surfaces.js';
 import { rooms, allFaces } from './rooms.js';
 import { wallLen, wallDir, wallById, openingCenter, openingsOnFace } from './walls.js';
 
@@ -47,6 +48,8 @@ const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 3;
 const tucks = (a, b) => defOf(a.type).tuck && (defOf(b.type).table || b.type === 'island');
 const mayShare = (a, b) => defOf(a.type).flat || defOf(b.type).flat || tucks(a, b) || tucks(b, a);
 
+// Siling paling rendah di atas barang (siling kapur keliling mungkin turun di tepi dinding).
+const ceilingOver = (p, shapes) => Math.min(...shapes.flat().map(q => ceilingAt(p, q)), p.height);
 const openingName = o => t(isDoor(o) ? doorName(o) : 'Tingkap');
 function openingClashes(p) {
   const meet = (a, b) => a.wall === b.wall && overlap(a.pos - a.w / 2, a.pos + a.w / 2, b.pos - b.w / 2, b.pos + b.w / 2)
@@ -60,7 +63,7 @@ export function issues(p, only) {
   const doors = p.openings.filter(isDoor);
   p.items.forEach((a, i) => {
     const mine = !only || a.id === only, A = solids(a);
-    if (mine && a.z + a.h > p.height + 1) add([a.id], '{0} lebih tinggi daripada siling', a);
+    if (mine && a.z + a.h > ceilingOver(p, A) + 1) add([a.id], '{0} lebih tinggi daripada siling', a);
     if (defOf(a.type).flat) return;
     for (const b of p.items.slice(i + 1)) {
       if ((!mine && b.id !== only) || mayShare(a, b)) continue;

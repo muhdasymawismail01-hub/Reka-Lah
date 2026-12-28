@@ -93,6 +93,8 @@ export function rooms(p) {
     const meta = p.rooms.find(m => inside([m.x, m.y], r.poly));
     r.name = meta?.name || 'Bilik ' + (i + 1);
     r.floor = meta?.floor || 'oak';
+    r.tile = meta?.tile;
+    r.ceil = meta?.ceil;
     r.c = centroid(r.inner);
     r.faces = topFirst(r.faces);
     r.faces.forEach(f => { f.label = letter(k++); f.room = r; });

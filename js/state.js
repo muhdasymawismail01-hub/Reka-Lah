@@ -1,6 +1,7 @@
 // Keadaan app: projek semasa, pilihan, undur/buat semula dan simpanan automatik.
 // Modul lain mengubah app.p kemudian memanggil commit(). app.js mengisi hook lukisan di bawah.
 import * as M from './model.js';
+import { defOf } from './catalog.js';
 import * as store from './store.js';
 import { say } from './dom.js';
 import { t } from './i18n.js';
@@ -109,10 +110,16 @@ export function setTool(tool) {
 }
 
 /* ---------- gerakkan barang ---------- */
+// Lampu siling mengikut tinggi siling di tempat barunya.
+function moveUnder(it, to) {
+  const hung = defOf(it.type).z === 'top', was = hung && M.ceilingAt(app.p, [it.x, it.y]);
+  Object.assign(it, to);
+  if (hung) it.z = Math.max(0, it.z + M.ceilingAt(app.p, [it.x, it.y]) - was);
+}
 export function dragItem(id, x, y, free, grab) {
   const it = itemById(id); if (!it) return;
   if (app.sel?.id !== id) app.sel = { kind: 'item', id };
-  Object.assign(it, M.snapItem(app.p, it, x, y, free, grab));
+  moveUnder(it, M.snapItem(app.p, it, x, y, free, grab));
   live();
 }
 // Set barang bergerak sekali. was = kedudukan asal { id, x, y, rot }; lead = barang yang dipegang, melekat pada dinding seperti biasa.
@@ -121,7 +128,7 @@ export function dragMany(was, lead, x, y, free) {
   if (!it || !from) return;
   const to = M.snapItem(app.p, { ...it, rot: from.rot }, x, y, free);
   const [dx, dy] = to.rot === from.rot ? [to.x - from.x, to.y - from.y] : [x - from.x, y - from.y].map(n => Math.round(n / 10) * 10);
-  for (const q of was) { const one = itemById(q.id); if (one) { one.x = q.x + dx; one.y = q.y + dy; } }
+  for (const q of was) { const one = itemById(q.id); if (one) moveUnder(one, { x: q.x + dx, y: q.y + dy }); }
   live();
 }
 // Kekunci anak panah yang ditahan jadi satu langkah undur: disimpan apabila kekunci dilepaskan.

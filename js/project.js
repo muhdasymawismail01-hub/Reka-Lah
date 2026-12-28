@@ -5,6 +5,7 @@ import { DOORS } from './doors.js';
 import { defOf, BAYS, FINISHES, FLOORS } from './catalog.js';
 import { allFaces } from './rooms.js';
 import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from './walls.js';
+import { readCeil, readSkins, readTile } from './surfaces.js';
 import { newItem, snapItem } from './items.js';
 import { parseElec, onWallSplit } from './wiring.js';
 
@@ -58,15 +59,20 @@ function readItem(i, id) {
   else if (def.b === 'cabinet') Object.assign(it, { kick: 0, top: 0, bays: clone(def.bays) });
   return it;
 }
+const optional = (key, value) => value && { [key]: value };
 const readWall = (w, id) => ({
   id: id(w.id), a: point(w.a), b: point(w.b), t: num(w.t, T, 50, 500), ...(hex(w.color) && { color: w.color }),
+  ...optional('skin', readSkins(w.skin)),
 });
 const readOpening = (o, id) => ({
   id: id(o.id), wall: o.wall, kind: o.kind === 'door' ? 'door' : 'window', pos: num(o.pos, 0),
   w: num(o.w, 900, 200, 8000), h: num(o.h, 2100, 200, 6000), sill: num(o.sill, 0, 0, 5000), flip: !!o.flip, swing: !!o.swing,
   ...(o.kind === 'door' && oneOf(DOORS, o.style, null) && { style: o.style }),
 });
-const readRoom = r => ({ x: num(r.x, 0), y: num(r.y, 0), name: str(r.name, '', 60), floor: oneOf(FLOORS, r.floor, 'oak') });
+const readRoom = r => ({
+  x: num(r.x, 0), y: num(r.y, 0), name: str(r.name, '', 60), floor: oneOf(FLOORS, r.floor, 'oak'),
+  ...optional('tile', readTile(r.tile)), ...optional('ceil', readCeil(r.ceil)),
+});
 const readCam = (c, id) => ({
   id: id(c.id), name: str(c.name, 'Sudut', 60), mode: c.mode === 'jalan' ? 'jalan' : 'orbit',
   pos: vec3(c.pos, 1), target: vec3(c.target, 0),
