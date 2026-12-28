@@ -2,7 +2,8 @@
 import * as M from './model.js';
 import { defOf } from './catalog.js';
 import { openSheet } from './dom.js';
-import { app, commit, selected, setTool, roomAt } from './state.js';
+import { DOORS } from './doors.js';
+import { app, commit, selected, selectItems, setTool, roomAt } from './state.js';
 import { show } from './views.js';
 import { removePoint } from './wiring-host.js';
 
@@ -44,6 +45,7 @@ function addSelected(it) {
 
 // Di sebelah barang asal kalau muat, kalau tidak di hadapan atau belakangnya; mesti dalam bilik yang sama.
 export function duplicate() {
+  if (app.sel?.kind === 'many') return duplicateMany();
   const { p } = app, it = selected('item'), copy = { ...M.clone(it), id: M.uid() }, test = { ...p, items: [...p.items, copy] };
   const room = M.rooms(p).find(q => M.inside([it.x, it.y], q.inner));
   const place = q => { [copy.x, copy.y] = M.round(q); };
@@ -55,7 +57,29 @@ export function duplicate() {
   addSelected(copy);
 }
 
+// Salinan set diletak di sebelah kanan set asal, atau di bawahnya kalau tidak muat.
+function duplicateMany() {
+  const { p } = app, set = selected('many'), copies = set.map(i => ({ ...M.clone(i), id: M.uid() })), ids = copies.map(i => i.id);
+  const B = M.bounds(set.flatMap(M.corners)), w = Math.ceil(B.x1 - B.x0), d = Math.ceil(B.y1 - B.y0), R = M.rooms(p);
+  const place = ([dx, dy]) => copies.forEach((c, i) => { c.x = set[i].x + dx; c.y = set[i].y + dy; });
+  const fits = by => {
+    place(by);
+    const test = { ...p, items: [...p.items, ...copies] };
+    return (!R.length || copies.every(c => R.some(r => M.inside([c.x, c.y], r.inner)))) && !M.issues(test).some(q => q.ids.some(id => ids.includes(id)));
+  };
+  if (![[w + 50, 0], [-w - 50, 0], [0, d + 50], [0, -d - 50]].some(fits)) place([200, 200]);
+  p.items.push(...copies);
+  selectItems(ids);
+  commit();
+}
+function rotateMany() { // pusing keseluruhan set pada tengahnya
+  const set = selected('many'), B = M.bounds(set.flatMap(M.corners)), cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+  for (const i of set) Object.assign(i, { x: Math.round(cx - (i.y - cy)), y: Math.round(cy + (i.x - cx)), rot: (i.rot + 90) % 360 });
+  commit();
+}
+
 export function rotate() {
+  if (app.sel?.kind === 'many') return rotateMany();
   const it = selected('item'), gaps = M.wallGaps(app.p, it);
   it.rot = (it.rot + 90) % 360;
   M.keepIn(app.p, it, gaps);
@@ -66,6 +90,7 @@ export function remove() {
   const { p, sel } = app;
   if (!sel || sel.kind === 'room') return;
   if (sel.kind === 'point') return removePoint();
+  if (sel.kind === 'many') p.items = p.items.filter(i => !sel.ids.includes(i.id));
   if (sel.kind === 'item') p.items = p.items.filter(i => i.id !== sel.id);
   if (sel.kind === 'open') p.openings = p.openings.filter(o => o.id !== sel.id);
   if (sel.kind === 'wall') M.removeWall(p, sel.id);
@@ -76,6 +101,14 @@ export function remove() {
 export function toggleOpening(key) {
   const o = selected('open');
   o[key] = !o[key];
+  commit();
+}
+export function setDoor(style) {
+  const o = selected('open');
+  if (style === 'ayun') delete o.style;
+  else if (DOORS.some(d => d.id === style)) o.style = style;
+  if (style === 'gelangsar' && o.w <= 1000) o.w = 1800; // pintu gelangsar biasa; clampOpening mengecilkannya kalau dinding pendek
+  M.clampOpening(app.p, o);
   commit();
 }
 export function toggleLight() {

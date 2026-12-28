@@ -8,7 +8,7 @@ import { cleanElec } from './wiring.js';
 
 const MAX_UNDO = 80;
 export const app = {
-  p: null, sel: null, tool: 'pilih', view: 'pelan', issues: [], plan: null, view3d: null,
+  p: null, sel: null, many: false, tool: 'pilih', view: 'pelan', issues: [], plan: null, view3d: null,
   refresh() {}, paint() {}, selected() {}, toolChanged() {},
 };
 let past = [], future = [], saved = '', warned = false, unsaved = false, queued = false, nudged = false;
@@ -78,9 +78,24 @@ export const itemById = id => app.p.items.find(i => i.id === id);
 export const selected = kind => {
   const s = app.sel;
   if (!s || (kind && s.kind !== kind)) return undefined;
+  if (s.kind === 'many') return app.p.items.filter(i => s.ids.includes(i.id));
   return s.kind === 'room' ? roomAt(s.at) : LIST[s.kind](app.p).find(q => q.id === s.id);
 };
 export const selectedId = kind => app.sel?.kind === kind ? app.sel.id : null;
+// Pilihan barang mengikut senarai id: tiada, satu, atau 'many' untuk dua ke atas.
+export function selectItems(ids) {
+  const there = ids.filter(itemById);
+  select(there.length > 1 ? { kind: 'many', ids: there } : there.length ? { kind: 'item', id: there[0] } : null);
+}
+export const selectedIds = () => app.sel?.kind === 'many' ? app.sel.ids : app.sel?.kind === 'item' ? [app.sel.id] : [];
+export function keepMany() { // yang sudah dibuang atau diundur keluar daripada pilihan
+  const ids = app.sel.ids.filter(itemById);
+  app.sel = ids.length > 1 ? { kind: 'many', ids } : ids.length ? { kind: 'item', id: ids[0] } : null;
+}
+export function toggleItem(id) {
+  const ids = selectedIds();
+  selectItems(ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);
+}
 export function select(s) {
   app.sel = s;
   app.selected();
@@ -89,6 +104,7 @@ export function setTool(tool) {
   if (app.tool === 'dinding' && tool !== 'dinding') app.plan.stop();
   if (app.tool === 'wiring' || tool === 'wiring') app.sel = null;
   app.tool = tool;
+  app.many = false;
   app.toolChanged();
 }
 
@@ -99,11 +115,18 @@ export function dragItem(id, x, y, free, grab) {
   Object.assign(it, M.snapItem(app.p, it, x, y, free, grab));
   live();
 }
+// Set barang bergerak sekali. was = kedudukan asal { id, x, y, rot }; lead = barang yang dipegang, melekat pada dinding seperti biasa.
+export function dragMany(was, lead, x, y, free) {
+  const it = itemById(lead), from = was.find(q => q.id === lead);
+  if (!it || !from) return;
+  const to = M.snapItem(app.p, { ...it, rot: from.rot }, x, y, free);
+  const [dx, dy] = to.rot === from.rot ? [to.x - from.x, to.y - from.y] : [x - from.x, y - from.y].map(n => Math.round(n / 10) * 10);
+  for (const q of was) { const one = itemById(q.id); if (one) { one.x = q.x + dx; one.y = q.y + dy; } }
+  live();
+}
 // Kekunci anak panah yang ditahan jadi satu langkah undur: disimpan apabila kekunci dilepaskan.
 export function nudge(dx, dy) {
-  const it = selected('item');
-  it.x += dx;
-  it.y += dy;
+  for (const it of selectedIds().map(itemById)) { it.x += dx; it.y += dy; }
   nudged = true;
   live();
 }

@@ -1,4 +1,5 @@
 // Pelan lantai pada kertas: perabot, dinding, huruf dinding, ukuran dan nama bilik. Dikongsi oleh pelan lantai dan pelan wiring.
+import { swings, doorLines, doorArea } from './doors.js';
 import { rooms, openingsOnFace, wallDir, toWorld, wallLen, corners, inside } from './model.js';
 import { defOf, symbol, nameOf } from './catalog.js';
 import { t as tr, addEN } from './i18n.js';
@@ -29,6 +30,20 @@ function swingOf(w, o) {
   };
   return [onWall(w, e, v * h), ...Array.from({ length: 19 }, (_, i) => leaf(i))];
 }
+// Kawasan pintu dalam mm bilik, untuk dielak oleh teks
+const doorZone = (w, o) => (swings(o) ? swingOf(w, o) : doorArea(o, w.t / 2).map(([u, v]) => onWall(w, u, v)));
+function drawDoor(P, at, w, o) {
+  if (swings(o)) {
+    const [z, ...arc] = swingOf(w, o).map(at);
+    P.line(...z, ...arc.at(-1), 0.3);
+    for (let i = 1; i < arc.length; i++) P.line(...arc[i - 1], ...arc[i], 0.12);
+    return;
+  }
+  for (const L of doorLines(o, w.t / 2)) {
+    const pts = L.map(([u, v]) => at(onWall(w, u, v)));
+    for (let i = 1; i < pts.length; i++) P.line(...pts[i - 1], ...pts[i], 0.25);
+  }
+}
 function looseWalls(p) {
   const used = new Set(rooms(p).flatMap(r => r.faces.flatMap(f => f.walls)));
   return p.walls.filter(w => !used.has(w.id));
@@ -56,7 +71,7 @@ export function planLayout(p, reserve = 0) {
   const doors = p.openings
     .filter(o => o.kind === 'door')
     .map(o =>
-      swingOf(
+      doorZone(
         p.walls.find(w => w.id === o.wall),
         o,
       ),
@@ -144,9 +159,7 @@ function wallBody(P, p, at, w) {
       P.line(...q(a, 0), ...q(b, 0), 0.2);
       continue;
     }
-    const [z, ...arc] = swingOf(w, o).map(at);
-    P.line(...z, ...arc.at(-1), 0.3);
-    for (let i = 1; i < arc.length; i++) P.line(...arc[i - 1], ...arc[i], 0.12);
+    drawDoor(P, at, w, o);
   }
 }
 // Dinding, pintu dan tingkap sahaja.

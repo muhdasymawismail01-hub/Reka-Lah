@@ -2,6 +2,7 @@
 // Laluan sentiasa mendatar pada SATU aras dekat siling, kemudian menegak ke titik – sesiapa boleh agak di mana paip sebelum menebuk.
 // Bukan di sini: saiz kabel, rating MCB, kiraan beban, pematuhan. Itu keputusan wireman berdaftar.
 import { uid, dist, inside, sub, dot, cross } from './geometry.js';
+import { swings } from './doors.js';
 import { wallLen, wallDir, openingsOnFace } from './walls.js';
 import { rooms, allFaces } from './rooms.js';
 import { faceItems, wallGaps, corners } from './items.js';
@@ -322,7 +323,7 @@ const boxGap = (it, q) => { const C = corners(it); return inside(q, C) ? 0 : Mat
 function faceInfo(p, f) {
   const G = graph(p), O = openingsOnFace(p, f);
   // pintu yang berayun ke muka ini: daun terbuka menutup dinding di sebelah engsel. e = arah engsel dari tengah pintu
-  const doors = O.filter(q => q.o.kind === 'door').map(({ o, s }) => { const w = p.walls.find(v => v.id === o.wall), e = (o.flip ? 1 : -1) * Math.sign(dot(wallDir(w), f.d)), h = s + e * o.w / 2; return { o, s, e, f, into: onFace(f, G.key(w.id + '|' + (o.swing ? -1 : 1))), leaf: [Math.min(h, h + e * o.w), Math.max(h, h + e * o.w)] }; });
+  const doors = O.filter(q => q.o.kind === 'door').map(({ o, s }) => { const w = p.walls.find(v => v.id === o.wall), e = (o.flip ? 1 : -1) * Math.sign(dot(wallDir(w), f.d)), h = s + e * o.w / 2; return { o, s, e, f, into: onFace(f, G.key(w.id + '|' + (o.swing ? -1 : 1))), leaf: swings(o) ? [Math.min(h, h + e * o.w), Math.max(h, h + e * o.w)] : [s, s] }; });
   return { f, O, I: faceItems(p, f), doors };
 }
 // Masalah untuk titik q pada jarak q.s. others: titik lain pada muka sama { s, h, w, hh, pt }.

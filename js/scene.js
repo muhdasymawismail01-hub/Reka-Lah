@@ -32,14 +32,14 @@ function selectionBox() {
 
 export function createView(host, hooks) {
   const renderer = createRenderer(host), el = renderer.domElement, scene = new THREE.Scene(), root = new THREE.Group();
-  const house = createHouse(), stuff = new THREE.Group(), box = selectionBox(), contact = contactShadows();
+  const house = createHouse(), stuff = new THREE.Group(), boxes = new THREE.Group(), contact = contactShadows();
   const items = new Map(); // id → { g, key }
-  let p = null, sel = null, active = false, clean = false, dirty = true, framed = null, last = 0;
+  let p = null, sel = [], active = false, clean = false, dirty = true, framed = null, last = 0;
   let behind = new Map(); // id barang → dinding di belakangnya
   const wake = () => { dirty = true; }, label = () => el.setAttribute('aria-label', tr('Pandangan 3D'));
 
   el.tabIndex = 0; label(); onLang(label);
-  root.scale.setScalar(.001); root.add(house.group, stuff, box); scene.add(root); scene.environment = roomLight(renderer);
+  root.scale.setScalar(.001); root.add(house.group, stuff, boxes); scene.add(root); scene.environment = roomLight(renderer);
   const lights = createLights(scene, renderer), light = () => lights.apply(p, house, rig.mode === 'jalan');
   const rig = createCamera({ host, el, wake, world: () => ({ p, rooms: house.rooms }), onMode(m) { if (p) light(); hooks.mode?.(m); } });
 
@@ -67,8 +67,13 @@ export function createView(host, hooks) {
     showSelection();
   }
   function showSelection() {
-    const it = p.items.find(i => i.id === sel);
-    box.visible = !!it && !clean;
+    const chosen = p.items.filter(i => sel.includes(i.id));
+    boxes.visible = !clean;
+    while (boxes.children.length < chosen.length) boxes.add(selectionBox());
+    boxes.children.forEach((box, i) => frameItem(box, chosen[i]));
+  }
+  function frameItem(box, it) {
+    box.visible = !!it;
     if (!it) return;
     box.scale.set(it.w + 10, it.h + 10, it.d + 10); box.position.set(it.x, it.z + it.h / 2, it.y); box.rotation.y = degrees(-it.rot);
   }
@@ -117,12 +122,12 @@ export function createView(host, hooks) {
   }
   const toPNG = () => new Promise((ok, no) => el.toBlob(q => q ? ok(q) : no(new Error(tr('Gambar gagal dijana.'))), 'image/png'));
   async function photo(W = 2560) { // gambar resolusi tinggi pada sudut semasa
-    const H = Math.round(W * host.clientHeight / host.clientWidth), ratio = renderer.getPixelRatio(), boxed = box.visible;
+    const H = Math.round(W * host.clientHeight / host.clientWidth), ratio = renderer.getPixelRatio(), boxed = boxes.visible;
     const k = Math.min(1, renderer.capabilities.maxTextureSize / Math.max(W, H));
     try {
-      box.visible = false; renderer.setPixelRatio(1); renderer.setSize(Math.round(W * k), Math.round(H * k), false); draw(false);
+      boxes.visible = false; renderer.setPixelRatio(1); renderer.setSize(Math.round(W * k), Math.round(H * k), false); draw(false);
       return await toPNG();
-    } finally { renderer.setPixelRatio(ratio); box.visible = boxed; size(); draw(); }
+    } finally { renderer.setPixelRatio(ratio); boxes.visible = boxed; size(); draw(); }
   }
 
   const targets = () => { // benda yang boleh diklik
@@ -130,13 +135,13 @@ export function createView(host, hooks) {
     return [...seen, ...house.group.children.filter(o => o.userData.floor)];
   };
   const item = id => p.items.find(i => i.id === id);
-  const pointer = createPointer({ el, rig, root, targets, item, selected: () => sel, locked: () => clean }, hooks);
+  const pointer = createPointer({ el, rig, root, targets, item, selected: () => sel.length === 1 ? sel[0] : null, locked: () => clean }, hooks);
   addEventListener('keydown', e => { if (active) rig.key(e); });
   new ResizeObserver(size).observe(host); requestAnimationFrame(loop);
 
   return {
-    update(project, id) {
-      p = project; sel = id; house.update(p); updateItems(); light(); wake();
+    update(project, ids) {
+      p = project; sel = ids; house.update(p); updateItems(); light(); wake();
       if (framed === p.id || !p.walls.length) return; // projek kosong: bingkaikan selepas ada dinding
       framed = p.id; size(); rig.setMode('orbit', true); rig.frame();
     },

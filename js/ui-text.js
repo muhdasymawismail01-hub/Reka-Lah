@@ -13,7 +13,12 @@ addEN({
   'Klik pada dinding untuk letak tingkap.': 'Click a wall to place a window.',
   'Klik lantai untuk berjalan, seret untuk melihat sekeliling. Kekunci WASD juga boleh.': 'Click the floor to walk, drag to look around. WASD keys work too.',
   'Klik titik seterusnya, atau taip panjang dalaman:': 'Click the next point, or type the inside length:',
-  'Panjang dalaman dinding ({0})': 'Inside wall length ({0})', 'Lukis': 'Draw', 'Tamat': 'Exit', 'Urus': 'Manage', 'Pusing 90°': 'Rotate 90°',
+  'Panjang dalaman dinding ({0})': 'Inside wall length ({0})', 'Lukis': 'Draw', 'Pilih banyak': 'Select several',
+  '{0} barang dipilih': '{0} items selected', 'Barang': 'Items',
+  'Ketik setiap barang, atau seret kotak di tempat kosong.': 'Tap each item, or drag a box over empty space.',
+  'Seret salah satu untuk mengalih semuanya. Ketik barang untuk tambah atau keluarkan daripada pilihan.':
+    'Drag any one of them to move them all. Tap an item to add it to the selection or take it out.',
+  'Tamat': 'Exit', 'Urus': 'Manage', 'Pusing 90°': 'Rotate 90°',
   'Salin': 'Duplicate', 'Ubah': 'Edit', 'Buang': 'Delete',
   'Belum ada lukisan. Lukis bilik di Pelan dahulu.': 'No drawings yet. Draw a room in Plan first.', 'Warna lain': 'Other colour',
   'Projek': 'Project', 'Nama projek': 'Project name', 'Nama client': 'Client name', 'Tinggi siling ({0})': 'Ceiling height ({0})', 'Unit ukuran': 'Units',

@@ -3,6 +3,7 @@
 import * as M from './model.js';
 import { esc } from './dom.js';
 import { t } from './i18n.js';
+import { doorLines, isDoor, swings } from './doors.js';
 import { len, lenUnit, area } from './units.js';
 import { defOf, symbol, finishOf, nameOf } from './catalog.js';
 
@@ -12,7 +13,7 @@ const circle = (q, r, attrs) => `<circle ${attrs} cx="${q[0]}" cy="${q[1]}" r="$
 const segment = (a, b, attrs = '') => `<line ${attrs} x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
 const middle = (a, b) => M.along(a, M.sub(b, a), .5);
 const byId = (list, id) => list.find(q => q.id === id);
-const isOn = (c, id) => c.sel?.id === id ? ' on' : '';
+const isOn = (c, id) => c.sel?.id === id || c.sel?.ids?.includes(id) ? ' on' : '';
 function label(c, [x, y], text, cls, turn = 0) {
   const place = `translate(${x} ${y}) rotate(${turn}) scale(${c.s})`;
   return `<text class="${cls}" transform="${place}" text-anchor="middle" dy=".35em">${esc(text)}</text>`;
@@ -61,8 +62,9 @@ function wall(c, w) {
 }
 function opening(c, o, place, half) {
   const a = o.pos - o.w / 2, b = o.pos + o.w / 2;
-  const inner = o.kind === 'window' ? segment(place(a, 0), place(b, 0)) : doorSwing(o, place, half, a, b);
-  return `<g data-open="${esc(o.id)}" class="open${isOn(c, o.id)}">` + poly(band(place, a, b, half + 6 * c.s), 'class="hit"')
+  const lines = () => doorLines(o, half).map(L => `<path d="M${L.map(q => place(...q)).join('L')}"/>`).join('');
+  const inner = !isDoor(o) ? segment(place(a, 0), place(b, 0)) : swings(o) ? doorSwing(o, place, half, a, b) : lines();
+  return `<g data-open="${esc(o.id)}" class="open${isOn(c, o.id)}${c.bad.has(o.id) ? ' bad' : ''}">` + poly(band(place, a, b, half + 6 * c.s), 'class="hit"')
     + poly(band(place, a, b, half), 'class="gap"') + inner + '</g>';
 }
 function doorSwing(o, place, half, a, b) {
@@ -112,7 +114,9 @@ function gapLine(c, it, { f, gap }) {
     + `<text class="tagt" text-anchor="middle" dy=".35em">${esc(text)}</text></g>`;
   return `<path class="gapl" d="M${a}L${b}"/>` + (gap / c.s > 16 ? tag : '');
 }
+const marquee = ({ marquee: m }) => m ? poly([m[0], [m[1][0], m[0][1]], m[1], [m[0][0], m[1][1]]], 'class="selbox marquee"') : '';
 function selection(c) {
+  if (c.sel?.kind === 'many') return c.p.items.filter(i => c.sel.ids.includes(i.id)).map(i => poly(M.corners(i), 'class="selbox"')).join('');
   const kind = c.sel?.kind, q = byId({ item: c.p.items, wall: c.p.walls }[kind] || [], c.sel?.id);
   if (!q) return '';
   if (kind === 'wall') return ['a', 'b'].map(end => handle(c, q[end], 'node', `data-node="${end}"`)).join('');
@@ -136,5 +140,5 @@ export function drawPlan(c) {
   const each = (list, draw) => list.map((q, i) => draw(c, q, i)).join('');
   const outer = c.rooms.flatMap(r => r.faces.filter(f => !shared(c.rooms, r, f)));
   return grid(c) + each(c.rooms, room) + each([...c.p.items].sort(drawOrder), item) + each(c.p.walls, wall) + each(outer, dimension)
-    + each(c.rooms, roomName) + selection(c) + (c.tool === 'dinding' ? wallTool(c) : '');
+    + each(c.rooms, roomName) + selection(c) + marquee(c) + (c.tool === 'dinding' ? wallTool(c) : '');
 }

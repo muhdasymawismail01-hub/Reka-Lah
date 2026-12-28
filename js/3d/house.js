@@ -1,6 +1,7 @@
 // Bina rumah: dinding dengan bukaan, tingkap, pintu, papan kaki, lantai dan siling. Unit mm.
 import * as THREE from 'three';
 import { rooms, wallDir, wallLen } from '../model.js';
+import { doorStyle, lets, oneSided } from '../doors.js';
 import { floorMaterial, memo } from './materials.js';
 import { aoStrips, free, helper, yardShadow } from './shadows.js';
 
@@ -89,6 +90,31 @@ function doorLeaf(g, o, a, b, top, h) { // daun pintu terbuka 78 darjah
   leaf.rotation.y = o.flip ? Math.PI + side * turn : -side * turn;
   g.add(leaf);
 }
+function slidingLeaf(g, x, w, top, z) { // satu daun kaca berbingkai nipis
+  const F = 40, m = HANDLE();
+  slab(g, m, x, x + F, 12, top, z - 14, z + 14); slab(g, m, x + w - F, x + w, 12, top, z - 14, z + 14);
+  slab(g, m, x + F, x + w - F, 12, 12 + F, z - 14, z + 14); slab(g, m, x + F, x + w - F, top - F, top, z - 14, z + 14);
+  const pane = slab(g, glass, x + F, x + w - F, 12 + F, top - F, z - 3, z + 3, false);
+  if (pane) pane.userData.glass = true;
+}
+function slidingDoor(g, o, a, b, top) { // satu daun ditolak separuh jalan
+  const w = (b - a - 2 * FRAME) / 2 + 20, x = a + FRAME;
+  slab(g, HANDLE(), x, b - FRAME, 0, 12, -36, 36);
+  slidingLeaf(g, x, w, top - FRAME, -18); slidingLeaf(g, x + w * .45, w, top - FRAME, 18);
+}
+function foldingDoor(g, o, a, b, top, h) { // panel berpasangan yang separuh terlipat
+  const side = o.swing ? -1 : 1, half = oneSided(o), size = (b - a - 2 * FRAME) / (half ? 2 : 4), turn = Math.acos(.36);
+  const pair = (from, k) => [0, 1].forEach(i => {
+    const leaf = new THREE.Group();
+    slab(leaf, wallPaint('#e9e4da', .5), 0, size, 10, top - FRAME - 4, -15, 15);
+    leaf.position.set(from + k * i * size * .36, 0, side * (h - 15 + i * size * Math.sin(turn)));
+    leaf.rotation.y = (k > 0 ? 0 : Math.PI) - k * side * turn * (i ? -1 : 1);
+    g.add(leaf);
+  });
+  if (!half || !o.flip) pair(a + FRAME, 1);
+  if (!half || o.flip) pair(b - FRAME, -1);
+}
+const FILL = { ayun: doorLeaf, gelangsar: slidingDoor, lipat: foldingDoor, terbuka() {} };
 function skirting(g, w, d, h, edges, doors) {
   const along = q => (q[0] - w.a[0]) * d[0] + (q[1] - w.a[1]) * d[1];
   for (const e of edges) {
@@ -113,7 +139,7 @@ function buildWall(p, w, R) {
   for (const o of openings) {
     const a = o.pos - o.w / 2, b = a + o.w, top = o.sill + o.h;
     openingFrame(g, o, a, b, top, h + 8);
-    o.kind === 'window' ? windowPane(g, o, a, b, top, h + 8) : doorLeaf(g, o, a, b, top, h);
+    o.kind === 'window' ? windowPane(g, o, a, b, top, h + 8) : FILL[doorStyle(o)](g, o, a, b, top, h);
   }
   skirting(g, w, d, h, edges, openings.filter(o => o.kind === 'door'));
   const cap = helper(new THREE.Mesh(new THREE.BoxGeometry(L + w.t + 100, 60, w.t + 100), unseen)); // tutup celah cahaya di atas dinding
@@ -207,7 +233,7 @@ export function createHouse() {
       });
     },
     // tingkap yang membuka ke luar: normal menghala ke dalam bilik (meter)
-    windows: p => p.openings.filter(o => o.kind === 'window').flatMap(o => {
+    windows: p => p.openings.filter(lets).flatMap(o => {
       const q = house.walls.find(v => v.w.id === o.wall);
       if (q?.sides.length !== 1) return [];
       const [x, z] = [0, 1].map(i => (q.a[i] + q.d[i] * o.pos) / 1000), [nx, nz] = q.sides[0];

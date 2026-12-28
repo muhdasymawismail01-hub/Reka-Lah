@@ -4,6 +4,7 @@ import { $, esc, say } from './dom.js';
 import { t } from './i18n.js';
 import { FINISHES, FLOORS, WALLCOLORS, BAYS, defOf, finishOf, nameOf } from './catalog.js';
 import { app, commit, selected } from './state.js';
+import { DOORS, doorStyle, isDoor, oneSided } from './doors.js';
 import { len, area, unitName, UNITS, getUnit, fieldAttrs, readField, stepField } from './units.js';
 import { STYLES, styleOf } from './styles.js';
 import { wiringActive, drawWiringPanel } from './wiring-host.js';
@@ -84,17 +85,24 @@ function roomPanel(r) {
 function wallPanel(w) {
   const { p } = app, inner = M.innerLen(p, w);
   const setLength = v => {
-    if (!M.setWallLength(p, w.id, limit(v, 200, 50000, inner))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
+    if (!M.follow(p, () => M.setWallLength(p, w.id, limit(v, 200, 50000, inner)))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
   };
   return `<h2>${t('Dinding')}</h2>` + grid(2,
     lengthField('w-len', t('Panjang dalaman'), inner, setLength),
-    lengthField('w-t', t('Tebal'), w.t, v => { w.t = limit(v, 50, 500, w.t); }),
+    lengthField('w-t', t('Tebal'), w.t, v => M.follow(p, () => { w.t = limit(v, 50, 500, w.t); })),
   ) + h3(t('Warna dinding ini')) + swatches('wone', COLOURS, w.color || p.wallColor)
     + (w.color ? `<p><button class="btn" data-do="wreset">${t('Ikut warna projek')}</button></p>` : '')
     + note(t('Seret dinding untuk mengalihnya. Seret bulatan kuning untuk mengubah bucu.'));
 }
+const problems = id => app.issues.filter(i => i.ids.includes(id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`).join('');
+function doorFields(o) {
+  const style = doorStyle(o), folds = style === 'lipat', act = (name, label) => `<button class="btn" data-do="${name}">${label}</button>`;
+  const hinge = style === 'ayun' || (folds && oneSided(o)) ? act('flip', t('Tukar engsel')) : '';
+  const side = style === 'ayun' || folds ? act('swing', t('Buka ke sebelah lain')) : '';
+  return h3(t('Jenis pintu')) + choices('door', DOORS, d => d.id === style) + (side && h3(t('Arah buka')) + `<div class="row">${hinge}${side}</div>`);
+}
 function openingPanel(o) {
-  const { p } = app, door = o.kind === 'door', face = M.allFaces(p).find(f => f.walls.includes(o.wall)), clamp = () => M.clampOpening(p, o);
+  const { p } = app, door = isDoor(o), face = M.allFaces(p).find(f => f.walls.includes(o.wall)), clamp = () => M.clampOpening(p, o);
   // jarak diukur dari kiri dinding seperti dilihat dari dalam bilik; arah dinding boleh bertentangan
   const s = face ? M.openingsOnFace(p, face).find(q => q.o === o).s : o.pos, left = Math.round(s - o.w / 2);
   const dir = face ? Math.sign(M.dot(M.wallDir(M.wallById(p, o.wall)), face.d)) : 1;
@@ -105,9 +113,7 @@ function openingPanel(o) {
     lengthField('o-l', face ? t('Dari kiri dinding {0}', face.label) : t('Dari hujung dinding'), left,
       v => { o.pos += dir * (limit(v, 0, 50000, left) - left); clamp(); }),
   ];
-  const direction = () => h3(t('Arah buka')) + `<div class="row"><button class="btn" data-do="flip">${t('Tukar engsel')}</button>`
-    + `<button class="btn" data-do="swing">${t('Buka ke sebelah lain')}</button></div>`;
-  return `<h2>${door ? t('Pintu') : t('Tingkap')}</h2>` + grid(2, ...fields) + (door ? direction() : '');
+  return `<h2>${door ? t('Pintu') : t('Tingkap')}</h2>` + problems(o.id) + grid(2, ...fields) + (door ? doorFields(o) : '');
 }
 
 /* ---------- barang ---------- */
@@ -163,12 +169,11 @@ function gapFields(it) {
 }
 function itemPanel(it) {
   const size = (key, label) => lengthField('i-' + key, label, it[key], v => resize(it, key, v));
-  const problems = app.issues.filter(i => i.ids.includes(it.id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`);
   setters['i-note'] = v => { it.note = v.trim().slice(0, 300); };
   const example = t('Contoh: laminate matt, engsel soft-close');
   const noteField = `<label>${t('Nota')}<textarea id="i-note" maxlength="300" placeholder="${example}">`
     + `${esc(it.note)}</textarea></label>`;
-  return `<h2>${esc(nameOf(it.name))}</h2>` + problems.join('') + grid(3,
+  return `<h2>${esc(nameOf(it.name))}</h2>` + problems(it.id) + grid(3,
     size('w', t('Lebar')), size('h', t('Tinggi')), size('d', t('Dalam')),
     lengthField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
     numberField('i-rot', t('Pusing °'), it.rot, v => { it.rot = (limit(v, -360, 720, it.rot) + 360) % 360; }, 'step="1"'),
@@ -177,8 +182,14 @@ function itemPanel(it) {
     + stack(textField('i-name', t('Nama pada lukisan'), nameOf(it.name), v => { it.name = typedName(v, it.name); }), noteField);
 }
 
+function manyPanel(list) {
+  const same = list.every(i => i.color === list[0].color) ? list[0].color : '#808080';
+  return `<h2>${t('{0} barang dipilih', list.length)}</h2>` + note(t('Seret salah satu untuk mengalih semuanya. Ketik barang untuk tambah atau keluarkan daripada pilihan.'))
+    + h3(t('Kemasan')) + swatches('fin', FINISHES, same) + h3(t('Barang')) + `<ul>${list.map(i => `<li>${esc(nameOf(i.name))}</li>`).join('')}</ul>`;
+}
+
 /* ---------- lukis dan simpan ---------- */
-const PANEL = { item: itemPanel, wall: wallPanel, open: openingPanel, room: roomPanel };
+const PANEL = { item: itemPanel, many: manyPanel, wall: wallPanel, open: openingPanel, room: roomPanel };
 const fields = () => [...$('props').querySelectorAll('button,input,select,textarea')];
 
 export function drawPanel() {
@@ -197,7 +208,7 @@ export function drawPanel() {
 
 export function setColour(kind, value) {
   if (kind === 'wc') app.p.wallColor = value;
-  else selected().color = value;
+  else [selected()].flat().forEach(q => { q.color = value; });
   commit();
 }
 

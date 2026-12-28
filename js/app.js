@@ -12,7 +12,7 @@ import { drawTools, drawHint, redrawHint, drawQuick, drawCams, showTyped } from 
 import { show, isView, drawSheets } from './views.js';
 import { drawPanel, initPanel, setColour } from './panels.js';
 import { drawCatalogue, initCatalogue, wasDropped } from './catalogue-ui.js';
-import { addItem, duplicate, rotate, remove, toggleOpening, toggleLight } from './actions.js';
+import { addItem, duplicate, rotate, remove, setDoor, toggleOpening, toggleLight } from './actions.js';
 import { cameraDialog, helpDialog, saveCamera, initDialogs, redrawDialog } from './dialogs.js';
 import { endShow, showKey, goCameraId, drawTitles, initShow } from './present.js';
 import { savePDF, savePhoto } from './save.js';
@@ -26,10 +26,11 @@ const guide = createGuide({ show });
 /* ---------- lukis semula ---------- */
 app.paint = () => {
   if (app.view === 'pelan') app.plan.render();
-  if (app.view === '3d') app.view3d?.update(app.p, state.selectedId('item'));
+  if (app.view === '3d') app.view3d?.update(app.p, state.selectedIds());
 };
 app.refresh = () => {
   app.issues = M.issues(app.p);
+  if (app.sel?.kind === 'many') state.keepMany();
   if (!selected()) app.sel = null; // yang dipilih mungkin sudah dibuang atau diundur
   document.body.classList.toggle('dark', app.p.light === 'malam');
   $('projName').textContent = nameOf(app.p.name);
@@ -62,6 +63,7 @@ const ACTIONS = {
   fit: () => app.plan.fit(), in: () => app.plan.zoom(.8), out: () => app.plan.zoom(1.25),
   orbit() { app.view3d.setMode('orbit'); app.view3d.frame(); }, jalan: () => app.view3d.setMode('jalan'),
   light: toggleLight, cam: saveCamera, camEdit: cameraDialog, photo: savePhoto, render: openRender, xray: toggleXray, pdf: savePDF, exit: endShow,
+  many() { app.many = !app.many; drawTools(); drawHint(); },
   rot: rotate, dup: duplicate, del: remove, edit: () => openSheet('props'),
   flip: () => toggleOpening('flip'), swing: () => toggleOpening('swing'),
   wreset() { delete selected('wall').color; commit(); },
@@ -81,9 +83,10 @@ const CLICK = {
   sheet: toggleSheet,
   cam: goCameraId,
   fin: v => setColour('fin', v), wc: v => setColour('wc', v), wone: v => setColour('wone', v),
+  door: setDoor,
   style(v) { selected('item').style = +v; commit(); },
   floor(v) { M.setRoom(app.p, selected('room'), { floor: v }); commit(); },
-  issue: id => select({ kind: 'item', id }),
+  issue: id => select({ kind: state.itemById(id) ? 'item' : 'open', id }),
   unit: changeUnit,
   baydel(i) { selected('item').bays.splice(+i, 1); commit(); },
   add(type) { if (!wasDropped()) addItem(type); },
@@ -115,11 +118,11 @@ $('three').addEventListener('pointerup', () => { // petunjuk berjalan cukup seka
 /* ---------- papan kekunci ---------- */
 function escape() {
   if (app.plan.drawing) app.plan.stop();
-  else if (app.tool !== 'pilih') setTool('pilih');
+  else if (app.tool !== 'pilih' || app.many) setTool('pilih');
   else select(null);
 }
 function shortcut(e, key) { // dengan Ctrl atau Cmd
-  const run = { z: e.shiftKey ? redo : undo, y: redo, d: app.sel?.kind === 'item' && duplicate }[key];
+  const run = { z: e.shiftKey ? redo : undo, y: redo, d: ['item', 'many'].includes(app.sel?.kind) && duplicate, a: app.view === 'pelan' && (() => state.selectItems(app.p.items.map(i => i.id))) }[key];
   if (!run) return;
   e.preventDefault();
   run();
@@ -129,7 +132,7 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   if (presenting()) return showKey(e);
   if (isTyping()) return;
-  const key = e.key.toLowerCase(), item = app.sel?.kind === 'item', walking = app.view === '3d' && app.view3d?.mode === 'jalan';
+  const key = e.key.toLowerCase(), item = ['item', 'many'].includes(app.sel?.kind), walking = app.view === '3d' && app.view3d?.mode === 'jalan';
   if (e.ctrlKey || e.metaKey) return shortcut(e, key);
   if (wiringKey(e)) return e.preventDefault();
   if (key === 'escape') return escape();

@@ -15,7 +15,7 @@ const DIVIDER = '<i></i>';
 const TOOLS = {
   pelan() {
     const tool = (id, label) => button('tool:' + id, label, app.tool === id ? 'on' : '');
-    return tool('pilih', t('Pilih')) + tool('dinding', t('Dinding')) + tool('pintu', t('Pintu')) + tool('tingkap', t('Tingkap'))
+    return tool('pilih', t('Pilih')).replace(app.many ? ' class="on"' : '\0', '') + button('many', t('Pilih banyak'), app.many ? 'on' : '') + tool('dinding', t('Dinding')) + tool('pintu', t('Pintu')) + tool('tingkap', t('Tingkap'))
       + tool('wiring', t('Wiring'))
       + DIVIDER + button('fit', t('Muat skrin'))
       + `<button data-do="in" aria-label="${t('Zum masuk')}">+</button><button data-do="out" aria-label="${t('Zum keluar')}">−</button>`;
@@ -40,9 +40,9 @@ export function drawCams() {
 
 export function drawQuick() {
   const q = $('quick'), kind = app.sel?.kind;
-  q.hidden = app.view === 'lukisan' || !['item', 'open', 'wall', 'point'].includes(kind) || !selected();
+  q.hidden = app.view === 'lukisan' || !['item', 'many', 'open', 'wall', 'point'].includes(kind) || !selected();
   if (q.hidden) return;
-  q.innerHTML = (kind === 'item' ? button('rot', t('Pusing 90°')) + button('dup', t('Salin')) : '')
+  q.innerHTML = (kind === 'item' || kind === 'many' ? button('rot', t('Pusing 90°')) + button('dup', t('Salin')) : '')
     + button('edit', t('Ubah'), 'nar') + button('del', t('Buang'), 'del');
 }
 
@@ -52,6 +52,7 @@ function hintText() {
     return walking ? t('Klik lantai untuk berjalan, seret untuk melihat sekeliling. Kekunci WASD juga boleh.') : '';
   }
   if (app.view !== 'pelan') return '';
+  if (app.many) return t('Ketik setiap barang, atau seret kotak di tempat kosong.');
   if (app.tool === 'dinding') return t('Klik untuk mula melukis dinding.');
   if (app.tool === 'wiring') return wiringKind() ? t('Klik tempat untuk letak: {0}', kindName(wiringKind())) : '';
   if (app.tool === 'pintu') return t('Klik pada dinding untuk letak pintu.');

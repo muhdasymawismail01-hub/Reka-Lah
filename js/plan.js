@@ -4,7 +4,7 @@ import * as M from './model.js';
 import { isTyping, say } from './dom.js';
 import { t, addEN } from './i18n.js';
 import { getUnit, lenUnit, toMm } from './units.js';
-import { app, commit, live, select, setTool, dragItem, itemById } from './state.js';
+import { app, commit, live, select, setTool, dragItem, dragMany, itemById, selectedIds, selectItems, toggleItem } from './state.js';
 import { drawPlan } from './plan-draw.js';
 import { snapPoint, snapNode, ahead, step } from './plan-snap.js';
 
@@ -26,6 +26,7 @@ export function createPlan(host, onTyped) {
   let from = null, path = null, cur = null, typed = ''; // lukisan dinding: titik terakhir, laluan, penunjuk, panjang ditaip
   let layer = null; // lapisan wiring; semasa alat Wiring dipilih ia menerima penunjuk dahulu
   const wiring = () => app.tool === 'wiring' ? layer : null;
+  let marquee = null; // [penjuru, penjuru] kotak pilihan yang sedang diseret
   let rested = null, square = null, lastMove = 0, lastTap = { time: 0, x: 0, y: 0 };
 
   /* ---------- paparan ---------- */
@@ -61,7 +62,7 @@ export function createPlan(host, onTyped) {
     if (fitted !== p.id) { fitted = p.id; from = null; return fit(); }
     const bad = new Set(app.issues.flatMap(i => i.ids));
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${w * view.s} ${h * view.s}`);
-    svg.innerHTML = drawPlan({ p, sel, tool, bad, rooms: M.rooms(p), ...view, w, h, finger, from, cur, path, ceiling: wiring() ? ceilingPoints(p) : [] });
+    svg.innerHTML = drawPlan({ p, sel, tool, bad, rooms: M.rooms(p), ...view, w, h, finger, from, cur, path, marquee, ceiling: wiring() ? ceilingPoints(p) : [] });
     svg.classList.toggle('wiring-on', !!wiring());
     if (wiring()) {
       svg.append(wires);
@@ -127,6 +128,18 @@ export function createPlan(host, onTyped) {
 
   /* ---------- mula menekan ---------- */
   // Dengan jari, barang atau dinding mesti dipilih dahulu sebelum boleh diseret; seretan lain mengalih pelan.
+  // Pilih banyak: butang di bar, atau tahan Shift. Ketik menambah/membuang barang; seret di tempat kosong menarik kotak pilihan.
+  const manyNow = e => app.many || e.shiftKey;
+  function pressMany(e, q, id) {
+    const ids = selectedIds();
+    if (!id) return { kind: 'box', ids };
+    if (!ids.includes(id)) return { kind: e.pointerType === 'mouse' ? 'box' : 'pan', ids, toggle: id };
+    return pressGroup(q, id, id);
+  }
+  function pressGroup(q, id, toggle) {
+    const was = selectedIds().map(itemById).map(({ id, x, y, rot }) => ({ id, x, y, rot })), it = itemById(id);
+    return { kind: 'many', id, was, toggle, pick: toggle ? undefined : { kind: 'item', id }, off: M.sub([it.x, it.y], q) };
+  }
   function pressItem(e, q, id) {
     const it = itemById(id), chosen = app.sel?.id === id, pick = { kind: 'item', id };
     if (e.pointerType !== 'mouse' && !chosen) return { kind: 'pan', pick };
@@ -145,13 +158,15 @@ export function createPlan(host, onTyped) {
     }
     if (data('rot')) return { kind: 'rot', id: app.sel.id };
     if (data('node')) return { kind: 'node', id: app.sel.id, end: data('node') };
+    if (manyNow(e)) return pressMany(e, q, data('item'));
+    if (data('item') && app.sel?.kind === 'many' && selectedIds().includes(data('item'))) return pressGroup(q, data('item'));
     if (data('item')) return pressItem(e, q, data('item'));
     if (data('open')) return pressOpening(q, data('open'));
     const wall = data('wall');
     if (wall) return { kind: app.sel?.id === wall ? 'wall' : 'pan', id: wall, pick: { kind: 'wall', id: wall }, by: 0 };
     return { kind: 'pan', pick: data('room') === undefined ? null : { kind: 'room', at: q } };
   }
-  const changes = a => a?.moved && a.kind !== 'pan' && a.kind !== 'aim'; // gerakan yang mengubah projek
+  const changes = a => a?.moved && !['pan', 'aim', 'box'].includes(a.kind); // gerakan yang mengubah projek
   function pinchState() {
     const [a, b] = [...pointers.values()];
     return { kind: 'pinch', apart: M.dist(a, b), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
@@ -182,7 +197,7 @@ export function createPlan(host, onTyped) {
   }
   // Dinding dan bucu dikira semula dari keadaan asal supaya bukaan pulih apabila diseret balik.
   function restored() {
-    [app.p.walls, app.p.openings] = M.clone(act.was);
+    [app.p.walls, app.p.openings, app.p.items] = M.clone(act.was);
     return M.wallById(app.p, act.id);
   }
   const DRAG = {
@@ -193,6 +208,13 @@ export function createPlan(host, onTyped) {
       render();
     },
     item: (e, q) => dragItem(act.id, q[0] + act.off[0], q[1] + act.off[1], e.altKey, [...act.off, act.rot]),
+    many: (e, q) => dragMany(act.was, act.id, q[0] + act.off[0], q[1] + act.off[1], e.altKey),
+    box(e, q) {
+      marquee = [act.q, q];
+      const [a, b] = [0, 1].map(i => [Math.min(act.q[i], q[i]), Math.max(act.q[i], q[i])]);
+      const touched = app.p.items.filter(i => i.x > a[0] && i.x < a[1] && i.y > b[0] && i.y < b[1]).map(i => i.id);
+      selectItems([...new Set([...act.ids, ...touched])]);
+    },
     rot(e, q) {
       const it = itemById(act.id);
       if (!it) return; // dibuang atau diundur semasa dipusing
@@ -210,12 +232,13 @@ export function createPlan(host, onTyped) {
     },
     node(e, q) {
       const w = restored(), node = w[act.end].slice(), to = snapNode(app.p, q, view.s, node, w[act.end === 'a' ? 'b' : 'a']);
-      if (to) M.moveNode(app.p, node, to);
+      if (to) M.follow(app.p, () => M.moveNode(app.p, node, to));
       live();
     },
     wall(e, q) {
       const by = step(M.cross(M.wallDir(restored()), M.sub(q, act.q)));
-      if (by && !M.moveWall(app.p, act.id, by)) M.moveWall(app.p, act.id, act.by); // terlalu jauh: kekal di tempat sah terakhir
+      const move = to => M.follow(app.p, () => M.moveWall(app.p, act.id, to));
+      if (by && !move(by)) move(act.by); // terlalu jauh: kekal di tempat sah terakhir
       else act.by = by;
       live();
     },
@@ -231,7 +254,7 @@ export function createPlan(host, onTyped) {
   function startDrag(e) {
     act.moved = true;
     act.from = { x: view.x, y: view.y, px: e.clientX, py: e.clientY };
-    if (act.kind === 'wall' || act.kind === 'node') act.was = M.clone([app.p.walls, app.p.openings]);
+    if (act.kind === 'wall' || act.kind === 'node') act.was = M.clone([app.p.walls, app.p.openings, app.p.items]);
   }
   function move(e) {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -256,9 +279,15 @@ export function createPlan(host, onTyped) {
     }
     const a = act;
     act = null;
+    if (marquee) {
+      marquee = null;
+      render();
+    }
     if (wiring()?.up(e)) return;
     if (changes(a)) return commit();
     if (!a || a.moved || e.type === 'pointercancel') return;
+    if (a.toggle) return toggleItem(a.toggle);
+    if (a.kind === 'box') return;
     if (a.pick !== undefined) return select(a.pick);
     if (!a.tool) return;
     if (app.tool === 'dinding') tapWall(e);

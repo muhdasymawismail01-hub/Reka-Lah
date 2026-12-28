@@ -1,4 +1,5 @@
 // Pandangan dinding pada kertas, dilihat dari dalam bilik. Dikongsi oleh pandangan dinding dan pandangan wiring.
+import { doorName, doorStyle, oneSided, swings } from './doors.js';
 import { rooms, openingsOnFace, faceItems, wallDir, corners, inside } from './model.js';
 import { defOf, nameOf } from './catalog.js';
 import { t as tr, addEN } from './i18n.js';
@@ -140,12 +141,27 @@ export function wallLayout(D, X0, Y0, W, H, pad = { t: 0, r: 0 }) {
 /* ---------- lukisan ---------- */
 function openingNote(P, { x, y, s }, { o, a, b, z0, z1, inward }) {
   const window = o.kind === 'window',
-    L = [tr(window ? 'Tingkap' : 'Pintu'), `${o.w} × ${o.h}`],
+    L = [tr(window ? 'Tingkap' : doorName(o)), `${o.w} × ${o.h}`],
     cy = y((z0 + z1) / 2) + (window ? 0 : (o.h / s) * 0.28);
-  if (!window) L.push(tr(inward ? 'buka ke dalam' : 'buka ke luar'));
+  if (swings(o) || doorStyle(o) === 'lipat') L.push(tr(inward ? 'buka ke dalam' : 'buka ke luar'));
   L.forEach((t, i) => {
     if (tw(t, 2.4) < o.w / s - 1) P.note(x((a + b) / 2), cy + (i - (L.length - 1) / 2) * 3 + 0.9, t, 2.4, { a: 'middle', c: SOFT });
   });
+}
+// Pintu bukan berengsel: garis panel; gelangsar dengan anak panah arah gerak.
+function doorFace(P, { x, y }, { o, a, b, z0, z1 }) {
+  const n = { gelangsar: 2, lipat: oneSided(o) ? 2 : 4 }[doorStyle(o)] || 1;
+  for (let i = 1; i < n; i++) P.line(x(a + (o.w * i) / n), y(z0), x(a + (o.w * i) / n), y(z1), 0.2);
+  if (doorStyle(o) !== 'gelangsar') return;
+  const h = y(z0 + 1100);
+  for (const [from, to] of [
+    [a + o.w * 0.15, a + o.w * 0.35],
+    [b - o.w * 0.15, b - o.w * 0.35],
+  ]) {
+    const k = Math.sign(to - from);
+    P.line(x(from), h, x(to), h, 0.2);
+    for (const v of [-1, 1]) P.line(x(to), h, x(to) - k * 1.4, h + v * 0.8, 0.2);
+  }
 }
 // Dinding, pintu, tingkap dan sekatan sahaja. sub = teks tambahan selepas nama bilik.
 export function wallFrame(P, C, sub = '') {
@@ -160,6 +176,7 @@ export function wallFrame(P, C, sub = '') {
       c = x((a + b) / 2);
     P.rect(x(a), y(z1), o.w / s, o.h / s, 0.3, INK, window ? '#eaf3f6' : '#ffffff');
     if (window) P.line(c, y(z0), c, y(z1));
+    else if (!swings(o)) doorFace(P, C, q);
     else {
       hinge(P, x(a), y(z1), o.w / s, o.h / s, left);
       P.circle(x(left ? b - 70 : a + 70), y(z0 + 1000), 0.5, 0.25);

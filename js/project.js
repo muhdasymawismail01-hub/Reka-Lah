@@ -1,6 +1,7 @@
 // Projek: buat baru, baca fail dari luar, dan contoh.
 import { uid, clone, clamp, sub, dot, along, round } from './geometry.js';
 import { t, addEN } from './i18n.js';
+import { DOORS } from './doors.js';
 import { defOf, BAYS, FINISHES, FLOORS } from './catalog.js';
 import { allFaces } from './rooms.js';
 import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from './walls.js';
@@ -63,6 +64,7 @@ const readWall = (w, id) => ({
 const readOpening = (o, id) => ({
   id: id(o.id), wall: o.wall, kind: o.kind === 'door' ? 'door' : 'window', pos: num(o.pos, 0),
   w: num(o.w, 900, 200, 8000), h: num(o.h, 2100, 200, 6000), sill: num(o.sill, 0, 0, 5000), flip: !!o.flip, swing: !!o.swing,
+  ...(o.kind === 'door' && oneOf(DOORS, o.style, null) && { style: o.style }),
 });
 const readRoom = r => ({ x: num(r.x, 0), y: num(r.y, 0), name: str(r.name, '', 60), floor: oneOf(FLOORS, r.floor, 'oak') });
 const readCam = (c, id) => ({

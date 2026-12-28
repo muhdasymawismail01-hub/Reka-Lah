@@ -2,11 +2,13 @@
 import { uid, clone, sub, dot, along, sat, inside } from './geometry.js';
 import { t, addEN } from './i18n.js';
 import { defOf, nameOf } from './catalog.js';
+import { doorName, isDoor } from './doors.js';
 import { rooms, allFaces } from './rooms.js';
 import { wallLen, wallDir, wallById, openingCenter, openingsOnFace } from './walls.js';
 
 addEN({
   '{0} lebih tinggi daripada siling': '{0} is taller than the ceiling', '{0} bertindih dengan {1}': '{0} overlaps {1}',
+  '{0} dan {1} bertindih pada dinding yang sama': '{0} and {1} overlap on the same wall',
   '{0} masuk ke dalam dinding': '{0} goes into the wall', '{0} menghalang pintu': '{0} blocks a door',
 });
 
@@ -45,10 +47,17 @@ const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 3;
 const tucks = (a, b) => defOf(a.type).tuck && (defOf(b.type).table || b.type === 'island');
 const mayShare = (a, b) => defOf(a.type).flat || defOf(b.type).flat || tucks(a, b) || tucks(b, a);
 
+const openingName = o => t(isDoor(o) ? doorName(o) : 'Tingkap');
+function openingClashes(p) {
+  const meet = (a, b) => a.wall === b.wall && overlap(a.pos - a.w / 2, a.pos + a.w / 2, b.pos - b.w / 2, b.pos + b.w / 2)
+    && overlap(a.sill, a.sill + a.h, b.sill, b.sill + b.h);
+  return p.openings.flatMap((a, i) => p.openings.slice(i + 1).filter(b => meet(a, b)).map(b => (
+    { ids: [a.id, b.id], msg: t('{0} dan {1} bertindih pada dinding yang sama', openingName(a), openingName(b)) })));
+}
 // `only` = id barang: semak barang itu sahaja (lebih cepat semasa mencari tempat kosong).
 export function issues(p, only) {
   const out = [], add = (ids, text, ...names) => out.push({ ids, msg: t(text, ...names.map(i => nameOf(i.name))) });
-  const doors = p.openings.filter(o => o.kind === 'door');
+  const doors = p.openings.filter(isDoor);
   p.items.forEach((a, i) => {
     const mine = !only || a.id === only, A = solids(a);
     if (mine && a.z + a.h > p.height + 1) add([a.id], '{0} lebih tinggi daripada siling', a);
@@ -66,7 +75,7 @@ export function issues(p, only) {
       if (hits(A, [strip(openingCenter(p, o), wallDir(w), o.w, w.t / 2 + 500)])) add([a.id], '{0} menghalang pintu', a);
     }
   });
-  return out;
+  return only ? out : out.concat(openingClashes(p));
 }
 
 /* ---------- lekapan ---------- */
