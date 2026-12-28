@@ -2,7 +2,7 @@
 import * as M from './model.js';
 import { $, esc, say } from './dom.js';
 import { t } from './i18n.js';
-import { FINISHES, FLOORS, WALLCOLORS, BAYS, defOf, finishOf, nameOf } from './catalog.js';
+import { FINISHES, FLOORS, WALLCOLORS, BAYS, defOf, finishOf, legOf, nameOf } from './catalog.js';
 import { app, commit, selected } from './state.js';
 import { DOORS, doorStyle, isDoor, oneSided } from './doors.js';
 import { len, area, unitName, UNITS, getUnit, fieldAttrs, readField, stepField } from './units.js';
@@ -212,11 +212,11 @@ function setGap(it, { f, gap }, v) {
 function setBayKind(b, k) {
   b.k = k;
   b.n = Math.max(1, b.n);
-  b.m = BAYS[k].m ? b.m || 1 : 0;
+  b.m = BAYS[k].m ? b.m || (k === 'gantung' || k === 'oven' ? 0 : 1) : 0;
 }
 function bayCard(b, i, width, canDelete) {
   const { n, m } = BAYS[b.k], count = 'min="0" max="12" step="1"';
-  const option = ([k, q]) => `<option value="${k}"${k === b.k ? ' selected' : ''}>${t(q.name)}</option>`;
+  const option = ([k, q]) => q.fixed ? '' : `<option value="${k}"${k === b.k ? ' selected' : ''}>${t(q.name)}</option>`;
   const options = Object.entries(BAYS).map(option).join('');
   setters[`b-k${i}`] = v => setBayKind(b, v);
   const del = `<button data-baydel="${i}" class="del" style="flex:none" aria-label="${t('Buang bahagian {0}', i + 1)}">`
@@ -224,18 +224,33 @@ function bayCard(b, i, width, canDelete) {
   return `<div class="bay"><header><b>${i + 1}</b><select id="b-k${i}" aria-label="${t('Jenis bahagian {0}', i + 1)}">${options}</select>`
     + `${canDelete ? del : ''}</header>` + grid(3,
       lengthField(`b-w${i}`, t('Lebar'), b.w || '', v => { b.w = v === '' ? 0 : limit(v, 100, 6000, b.w); }, `placeholder="${esc(len(width))}"`),
-      numberField(`b-n${i}`, t(n), b.n, v => { b.n = limit(v, 0, 12, b.n); }, count),
+      n ? numberField(`b-n${i}`, t(n), b.n, v => { b.n = limit(v, 0, 12, b.n); }, count) : '',
       m ? numberField(`b-m${i}`, t(m), b.m, v => { b.m = limit(v, 0, 12, b.m); }, count) : '',
     ) + '</div>';
 }
+const thickness = it => grid(2,
+  lengthField('i-kick', t('Tinggi kaki'), it.kick, v => { it.kick = limit(v, 0, Math.min(500, it.h - 100), it.kick); }),
+  lengthField('i-top', t('Tebal kepak atas'), it.top, v => { it.top = limit(v, 0, 200, it.top); }),
+);
+function cornerEditor(it) {
+  const b = it.bays[1];
+  return h3(t('Kabinet sudut')) + note(t('Letak dekat bucu bilik. Bucu L akan masuk ke sudut dengan sendiri.')) + grid(2,
+    lengthField('i-leg', t('Dalam setiap sisi'), legOf(it), v => { it.leg = limit(v, 150, 2000, it.leg); }),
+    numberField('i-rak', t('Rak dalam'), b.m, v => { b.m = limit(v, 0, 12, b.m); }, 'min="0" max="12"'),
+  ) + '<p></p>' + thickness(it);
+}
+function gripFields(it) {
+  if (!it.bays || styleOf(it) === 2) return '';
+  const colours = M.GRIP_COLOURS.map(c => `<button data-gripc="${c.id}" class="${c.id === M.gripColour(it) ? 'on' : ''}" style="background:${c.hex}" title="${t(c.name)}" aria-label="${t(c.name)}"></button>`);
+  return h3(t('Pemegang')) + choices('grip', M.GRIPS, g => g.id === M.gripKind(it))
+    + (M.gripKind(it) === 'tiada' ? '' : `<p></p><div class="sw">${colours.join('')}</div>`);
+}
 function cabinetEditor(it) {
+  if (M.isCorner(it)) return cornerEditor(it);
   const widths = M.bayWidths(it);
   return h3(t('Bahagian kabinet (kiri ke kanan)')) + it.bays.map((b, i) => bayCard(b, i, widths[i], it.bays.length > 1)).join('')
     + `<button class="btn" data-do="bayadd">${t('Tambah bahagian')}</button>` + note(t('Kosongkan lebar untuk bahagi sama rata.'))
-    + '<div style="margin-top:10px">' + grid(2,
-      lengthField('i-kick', t('Tinggi kaki'), it.kick, v => { it.kick = limit(v, 0, Math.min(500, it.h - 100), it.kick); }),
-      lengthField('i-top', t('Tebal kepak atas'), it.top, v => { it.top = limit(v, 0, 200, it.top); }),
-    ) + '</div>';
+    + '<p></p>' + thickness(it);
 }
 function stylePicker(it) {
   const names = STYLES[it.type] || [], now = styleOf(it);
@@ -257,7 +272,7 @@ function itemPanel(it) {
     size('w', t('Lebar')), size('h', t('Tinggi')), size('d', t('Dalam')),
     lengthField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
     numberField('i-rot', t('Pusing °'), it.rot, v => { it.rot = (limit(v, -360, 720, it.rot) + 360) % 360; }, 'step="1"'),
-  ) + stylePicker(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + ownMats('fin', it.color) + note(esc(nameOf(finishOf(it.color).name)))
+  ) + stylePicker(it) + gripFields(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + ownMats('fin', it.color) + note(esc(nameOf(finishOf(it.color).name)))
     + (it.bays ? cabinetEditor(it) : '') + gapFields(it) + h3(t('Untuk tukang'))
     + stack(textField('i-name', t('Nama pada lukisan'), nameOf(it.name), v => { it.name = typedName(v, it.name); }), noteField);
 }

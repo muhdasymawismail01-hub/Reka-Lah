@@ -1,7 +1,8 @@
 // Barang: kedudukan, lekapan pada dinding, amaran. (x, y) ialah pusat barang; menghadap +y apabila rot = 0.
 import { uid, clone, sub, dot, along, sat, inside } from './geometry.js';
 import { t, addEN } from './i18n.js';
-import { defOf, nameOf } from './catalog.js';
+import { defOf, legOf, nameOf } from './catalog.js';
+import { gapSpans } from './cabinet.js';
 import { doorName, isDoor } from './doors.js';
 import { ceilingAt } from './surfaces.js';
 import { rooms, allFaces } from './rooms.js';
@@ -10,13 +11,14 @@ import { wallLen, wallDir, wallById, openingCenter, openingsOnFace } from './wal
 addEN({
   '{0} lebih tinggi daripada siling': '{0} is taller than the ceiling', '{0} bertindih dengan {1}': '{0} overlaps {1}',
   '{0} dan {1} bertindih pada dinding yang sama': '{0} and {1} overlap on the same wall',
+  '{0} terlalu tinggi untuk ruang dalam {1}': '{0} is too tall for the space in {1}',
   '{0} masuk ke dalam dinding': '{0} goes into the wall', '{0} menghalang pintu': '{0} blocks a door',
 });
 
 export function newItem(p, type, x, y) {
   const d = defOf(type), z = d.z === 'top' ? Math.max(0, p.height - d.h) : d.z || 0;
   const it = { id: uid(), type, name: d.name, x, y, rot: 0, z, w: d.w, d: d.d, h: d.h, color: d.color, note: '' };
-  if (d.bays) Object.assign(it, { kick: d.kick || 0, top: d.top || 0, bays: clone(d.bays) });
+  if (d.bays) Object.assign(it, { kick: d.kick || 0, top: d.top || 0, bays: clone(d.bays) }, d.leg && { leg: d.leg });
   if (it.z + it.h > p.height) it.h = Math.max(100, p.height - it.z);
   return it;
 }
@@ -30,10 +32,17 @@ export function toWorld(it, x, y) {
 const box = (it, x, y, w, d) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(q => toWorld(it, ...q));
 export const corners = it => box(it, -it.w / 2, -it.d / 2, it.w, it.d);
 function solids(it) {
-  if (defOf(it.type).b !== 'sofaL') return [corners(it)];
+  const { leg, b } = defOf(it.type), x = -it.w / 2, y = -it.d / 2;
+  if (leg) return [box(it, x, y, it.w, legOf(it)), box(it, x, y, legOf(it), it.d)];
+  if (it.bays) { // ruang kosong untuk mesin bukan sebahagian daripada kabinet
+    const cuts = [0, ...gapSpans(it).flat(), it.w];
+    return cuts.flatMap((a, i) => i % 2 || cuts[i + 1] - a < 1 ? [] : [box(it, x + a, y, cuts[i + 1] - a, it.d)]);
+  }
+  if (b !== 'sofaL') return [corners(it)];
   const s = Math.min(950, it.d), c = Math.min(950, it.w / 2);
   return [box(it, -it.w / 2, -it.d / 2, it.w, s), box(it, it.w / 2 - c, -it.d / 2, c, it.d)];
 }
+const gapBoxes = it => it.bays ? gapSpans(it).map(([a, b]) => box(it, a - it.w / 2, -it.d / 2, b - a, it.d)) : [];
 const hits = (A, B) => A.some(a => B.some(b => sat(a, b)));
 // Segi empat sepanjang w berpusat di c, separuh tebal half.
 function strip(c, d, w, half) {
@@ -68,6 +77,10 @@ export function issues(p, only) {
     for (const b of p.items.slice(i + 1)) {
       if ((!mine && b.id !== only) || mayShare(a, b)) continue;
       if (overlap(a.z, a.z + a.h, b.z, b.z + b.h) && hits(A, solids(b))) add([a.id, b.id], '{0} bertindih dengan {1}', a, b);
+      for (const [it, cab] of [[a, b], [b, a]]) { // di bawah kepak: mesin mesti muat
+        const under = cab.z + cab.h - (cab.top || 0);
+        if (it.z < under && it.z + it.h > under && hits(solids(it), gapBoxes(cab))) add([it.id, cab.id], '{0} terlalu tinggi untuk ruang dalam {1}', it, cab);
+      }
     }
     if (!mine) return;
     if (p.walls.some(w => hits(A, [strip(along(w.a, sub(w.b, w.a), .5), wallDir(w), wallLen(w), w.t / 2)]))) {
@@ -112,7 +125,14 @@ function snapSpots(p, it, f) {
   if (defOf(it.type).hang) for (const q of openingsOnFace(p, f)) spots.push(q.s);
   return spots;
 }
-function snapToWall(p, it, { f, s: want }) {
+// Bucu L kabinet sudut ada di kiri: di hujung kanan dinding, ia berpindah ke hujung kiri dinding sebelah.
+function cornerFace(p, it, { f, s }) {
+  if (s < it.w) return { f, s: it.w / 2 };
+  const end = along(f.p, f.d, f.len), next = allFaces(p).find(g => g !== f && Math.hypot(...sub(g.p, end)) < 5 && dot(g.d, f.n) > .99);
+  return next && s > f.len - it.w ? { f: next, s: it.w / 2 } : { f, s };
+}
+function snapToWall(p, it, hit) {
+  const { f, s: want } = defOf(it.type).leg ? cornerFace(p, it, hit) : hit;
   let s = tens(want), near = 81;
   for (const q of snapSpots(p, it, f)) if (Math.abs(q - want) < near) { near = Math.abs(q - want); s = q; }
   if (it.w <= f.len) s = Math.min(f.len - it.w / 2, Math.max(it.w / 2, s));
@@ -138,7 +158,7 @@ export function snapItem(p, it, x, y, free = false, grab = null) {
 /* ---------- jarak ---------- */
 // Barang yang rapat dengan sesuatu dinding, dengan julat s0..s1 dari kiri.
 export function faceItems(p, f) {
-  return p.items.filter(it => !['rug', 'rugR', 'downlight', 'pendant'].includes(defOf(it.type).b)).map(it => {
+  return p.items.filter(it => !['rug', 'rugR', 'downlight', 'pendant', 'fan'].includes(defOf(it.type).b)).map(it => {
     const S = corners(it).map(q => dot(sub(q, f.p), f.d));
     const front = Math.cos(rad(it.rot)) * f.n[1] - Math.sin(rad(it.rot)) * f.n[0] > .99;
     return { it, s0: Math.round(Math.min(...S)), s1: Math.round(Math.max(...S)), k: gapTo(it, f), front };

@@ -7,7 +7,7 @@ export const STYLES = {
   chair: ['Moden', 'Rotan', 'Industri'], stool: ['Industri', 'Kusyen bersandar'], office: ['Ringkas', 'Eksekutif'],
   dining: ['Moden', 'Industri', 'Klasik'], coffee: ['Moden', 'Industri', 'Rotan'], diningR: ['Satu tiang', 'Empat kaki'], coffeeR: ['Satu tiang', 'Rotan'], desk: ['Kaki besi', 'Kayu berlaci'],
   bedK: BED, bedQ: BED, bedS: BED, night: FRONT,
-  wardrobe: FRONT, basecab: FRONT, wallcab: FRONT, tallcab: FRONT, tvcab: FRONT, shelf: FRONT, island: FRONT,
+  cornercab: FRONT, cornerwall: FRONT, ovencab: FRONT, shoecab: FRONT, wardrobe: FRONT, basecab: FRONT, wallcab: FRONT, tallcab: FRONT, tvcab: FRONT, shelf: FRONT, island: FRONT,
   plant: ['Pokok daun lebar', 'Palma', 'Pokok bulat'], pendant: ['Kubah', 'Rotan', 'Bebola'], floorlamp: ['Moden', 'Tiga kaki', 'Tanglung rotan'],
   rug: ['Berjalur tepi', 'Belang'], rugR: ['Berjalur tepi', 'Anyaman jut'], curtain: ['Dua panel', 'Dengan langsir nipis'], mirror: ['Segi empat', 'Melengkung'], art: ['Satu bingkai', 'Set tiga bingkai'],
 };

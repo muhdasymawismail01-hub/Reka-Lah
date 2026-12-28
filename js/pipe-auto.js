@@ -207,10 +207,12 @@ function placeCooling(C, r) {
     !beds(X.f).some(b => above(q, { s: (b.s0 + b.s1) / 2, w: b.s1 - b.s0, h: 0 })) &&
     !E.some(e => e.pt.kind === 'db' && above(q, e)) &&
     !underLeaf(X, q);
+  const units = p.items.filter(it => it.type === 'ac').flatMap(it => r.faces.flatMap(f => info.get(f).X.I.filter(q => q.it === it && q.front).map(q => ({ f, s: (q.s0 + q.s1) / 2 })))); // aircond dalam rekaan didahulukan
   const wired = (p.elec?.points || [])
     .filter(q => q.kind === 'aircond')
     .map(q => faceOf(p, q, r.faces))
     .filter(Boolean);
+  wired.unshift(...units);
   let unit = null;
   const room = size({ kind: 'dalam' }).w + 200,
     clear = (q, X, E) => ok(q, X, E) && !X.O.some(({ o, s }) => Math.abs(s - q.s) < (o.w + q.w) / 2), // bukan atas pintu atau tingkap

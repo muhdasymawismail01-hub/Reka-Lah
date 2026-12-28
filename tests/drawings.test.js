@@ -201,10 +201,20 @@ function everything() {
   M.addWall(p, [8000, 0], [8000, 2000]);
   return p;
 }
+// Semua jenis bahagian baru, kabinet sudut dan mesin di bawah kepak.
+function newBays() {
+  const p = M.rectProject('x', 7000, 5000, 2700),
+    bays = (...L) => ({ bays: L.map(([k, n, m = 0]) => ({ k, n, m, w: 0 })) });
+  put(p, 'cornercab', 'A', 450);
+  put(p, 'basecab', 'A', 2100, { w: 2400, ...bays(['lacibesar', 2], ['alat', 1], ['kaca', 2, 2], ['oven', 1]) });
+  put(p, 'wardrobe', 'C', 2000, { grip: 'panjang', ...bays(['gantung', 2, 1], ['angkat', 2, 1], ['pintu', 2, 1]) });
+  put(p, 'ovencab', 'C', 5000, { grip: 'tiada' });
+  return p;
+}
 test('lukisan Inggeris: tiada teks tetap Melayu, nombor sama, muat dan tidak bertindih', () => {
   bilingual(
     ['drawings.js', 'draw-kit.js', 'draw-plan.js', 'draw-wall.js', 'draw-cabinet.js'],
-    [everything()],
+    [everything(), newBays()],
     p => sheets(p, '27/12/2026'),
     [M.sampleProject(), crowded()],
   );

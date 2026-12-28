@@ -6,6 +6,7 @@ import { defOf, BAYS, FINISHES, FLOORS } from './catalog.js';
 import { allFaces } from './rooms.js';
 import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from './walls.js';
 import { readCeil, readSkins, readTile } from './surfaces.js';
+import { GRIPS, GRIP_COLOURS } from './cabinet.js';
 import { readMats } from './mats.js';
 import { newItem, snapItem } from './items.js';
 import { parseElec, onWallSplit } from './wiring.js';
@@ -45,7 +46,7 @@ function list(a) {
   return Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : [];
 }
 const readBay = b => ({
-  k: Object.hasOwn(BAYS, b.k) ? b.k : 'pintu', n: int(b.n, 1, 0, 12), m: int(b.m, 0, 0, 12), w: num(b.w, 0, 0, 6000),
+  k: Object.hasOwn(BAYS, b.k) && !BAYS[b.k].fixed ? b.k : 'pintu', n: int(b.n, 1, 0, 12), m: int(b.m, 0, 0, 12), w: num(b.w, 0, 0, 6000),
 });
 
 function readItem(i, id, colour) {
@@ -57,7 +58,12 @@ function readItem(i, id, colour) {
   };
   if (Number.isInteger(i.style) && i.style >= 0 && i.style < 20) it.style = i.style; // styleOf() menyemak had setiap jenis
   const bays = list(i.bays).slice(0, 20).map(readBay);
-  if (bays.length) Object.assign(it, { kick: num(i.kick, 0, 0, 500), top: num(i.top, 0, 0, 200), bays });
+  if (oneOf(GRIPS, i.grip)) it.grip = i.grip;
+  if (oneOf(GRIP_COLOURS, i.gripc)) it.gripc = i.gripc;
+  if (def.leg) { // kabinet sudut: dua bahagian tetap
+    const { m } = bays[1] || def.bays[1];
+    Object.assign(it, { leg: num(i.leg, def.leg, 100, 2000), kick: num(i.kick, 0, 0, 500), top: num(i.top, 0, 0, 200), bays: [{ ...def.bays[0] }, { ...def.bays[1], m }] });
+  } else if (bays.length) Object.assign(it, { kick: num(i.kick, 0, 0, 500), top: num(i.top, 0, 0, 200), bays });
   else if (def.b === 'cabinet') Object.assign(it, { kick: 0, top: 0, bays: clone(def.bays) });
   return it;
 }

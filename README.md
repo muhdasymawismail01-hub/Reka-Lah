@@ -13,6 +13,8 @@ Reka-Lah ialah app reka bentuk dalaman yang berjalan dalam browser. Lukis pelan 
 - Pelan 2D: lukis dinding, pintu dan tingkap dengan ukuran dalam mm.
 - Pilihan unit mm, cm atau kaki dan inci. Lukisan tukang kekal dalam mm.
 - Katalog perabot, perkakas, hiasan dan kabinet built-in, dengan pilihan gaya dan kemasan.
+- Kabinet built-in terperinci: sudut L, laci, pintu kaca, pintu angkat, rel baju, ruang oven dan mesin, serta pilihan pemegang.
+- Bahan sendiri: muat naik gambar jubin, laminate, kain atau wallpaper dan lihat pada saiz sebenar dalam 3D.
 - 3D: lihat dari luar atau berjalan dalam rumah, cahaya siang dan malam, simpan sudut kamera dan gambar PNG.
 - Render realistik untuk gambar yang lebih cantik (perlukan kad grafik yang menyokong WebGL 2).
 - Kemasan dinding (jubin, marmar, panel kayu, wainscoting), susunan jubin lantai, siling kapur dan lampu tersorok, dengan pelan siling, pelan jubin dan jadual kemasan.
@@ -72,6 +74,8 @@ Reka-Lah is an interior design app that runs in the browser. Draw a floor plan i
 - Catalogue of furniture, appliances, decor and built-in cabinets, with styles and finishes.
 - 3D: orbit or walk through the house, day and night light, saved camera angles and PNG pictures.
 - Realistic render for better-looking pictures (needs a graphics card with WebGL 2).
+- Detailed built-in cabinets: L corners, drawers, glass and lift-up doors, hanging rails, oven and appliance spaces, and handle choices.
+- Your own materials: upload pictures of tiles, laminate, fabric or wallpaper and see them at real size in 3D.
 - Wall finishes (tiles, marble, wood slats, wainscoting), floor tile layout, plaster ceilings and cove light, with ceiling plan, tile plan and finish schedule.
 - Pipes & air-cond: water, waste and air-conditioner points, routes, warnings, 3D x-ray, and schedules for contractors.
 - Wiring: place switches, sockets and lights, conduit routes per circuit, warnings, and schedules for the wireman.

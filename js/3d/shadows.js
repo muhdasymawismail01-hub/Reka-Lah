@@ -40,9 +40,10 @@ export function contactShadows() {
     }
     return helper(new THREE.Mesh(geometry(pos, 2, ['uv', uv], index), m));
   }
-  const LEGGED = ['table', 'chair', 'stool', 'desk', 'office'];
+  const LEGGED = ['table', 'chair', 'stool', 'desk', 'office', 'bench'];
   return ({ type, w, d, h }) => { // barang berkaki: nipis; barang padat: pekat
-    const b = defOf(type).b, r = Math.min(w, d);
+    const { b, leg } = defOf(type), r = Math.min(w, d);
+    if (leg) return [blob(w, leg, dark, 0, (leg - d) / 2), blob(leg, d, dark, (leg - w) / 2)];
     if (b === 'sofaL') {
       const s = Math.min(950, d), c = Math.min(950, w / 2);
       return [blob(w, s, dark, 0, (s - d) / 2), blob(c, d, dark, (w - c) / 2)];

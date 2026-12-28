@@ -10,14 +10,15 @@ import * as seating from './3d/seating.js';
 import * as tables from './3d/tables.js';
 import * as fixtures from './3d/fixtures.js';
 import * as decor from './3d/decor.js';
+import * as appliances from './3d/appliances.js';
 import { plant } from './3d/plants.js';
 
 // Kunci: id barang dahulu, kemudian jenis binaan (def.b). Nilai: satu pembina, atau senarai pembina mengikut gaya.
-const BUILD = { cabinet, bed, plant, ...seating, ...tables, ...fixtures, ...decor };
+const BUILD = { cabinet, bed, plant, ...seating, ...tables, ...fixtures, ...decor, ...appliances };
 
 export function buildItem(it, bulbMat) {
   const g = new THREE.Group(), def = defOf(it.type), build = BUILD[it.type] || BUILD[def.b];
-  (Array.isArray(build) ? build[styleOf(it)] || build[0] : build)(kit(g), it, def);
+  (Array.isArray(build) ? build[styleOf(it)] || build[0] : build)(kit(g), it, def, g);
   for (const o of g.children) if (o.name === 'mentol') { o.material = bulbMat; o.castShadow = false; o.userData.bulb = true; }
   return g;
 }

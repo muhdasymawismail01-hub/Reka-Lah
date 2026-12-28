@@ -89,6 +89,8 @@ const CLICK = {
   fin: v => setColour('fin', v), wc: v => setColour('wc', v), wone: v => setColour('wone', v),
   door: setDoor,
   style(v) { selected('item').style = +v; commit(); },
+  grip(v) { selected('item').grip = v; commit(); },
+  gripc(v) { selected('item').gripc = v; commit(); },
   floor: setFloor,
   tile(v) { const r = selected('room'); M.setRoom(app.p, r, { tile: { ...M.floorTiles(r).tile, start: v } }); commit(); },
   ceil(k) { setCeil(selected('room'), { k }); commit(); },

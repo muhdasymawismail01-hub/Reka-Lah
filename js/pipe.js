@@ -443,7 +443,7 @@ const SERVE = {
   kbasin: ['basin'],
   bbasin: ['basin'],
 };
-export const isMachine = it => /mesin basuh|washing/i.test(it.name); // tiada jenis khas dalam katalog; dikenali daripada nama
+export const isMachine = it => ['washer', 'dishwasher'].includes(it.type) || /mesin basuh|washing/i.test(it.name); // projek lama: daripada nama
 const PAIRED = ['aircond', 'pemanas']; // titik elektrik untuk alat itu sendiri memang dekat
 const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 // Barang yang menutup titik selebar w × hh di { s, h }.
@@ -468,6 +468,7 @@ export const tooNear = (q, e) => gapBetween(boxOf(q), boxOf(e)) < NEAR;
 export const above = (q, e) => overlap(q.s - q.w / 2, q.s + q.w / 2, e.s - e.w / 2, e.s + e.w / 2) > 0 && q.h > e.h;
 // Barang yang menghalang aliran udara unit dalam: pada muka yang sama dan bertindih dengan unit atau ruang 200 mm di bawahnya.
 export const blocksAir = ({ it, s0, s1 }, q) =>
+  it.type !== 'ac' &&
   overlap(q.s - q.w / 2, q.s + q.w / 2, s0, s1) > 5 && overlap(q.h - q.hh / 2 - 200, q.h + q.hh / 2, it.z, it.z + it.h) > 5;
 const isBalcony = r => /balkoni|balcony|yard|laman|teres|terrace/i.test(r?.name || '');
 

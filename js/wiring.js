@@ -152,13 +152,13 @@ export function elecOnFace(p, f, { rise = 0 } = {}) {
 
 /* ---------- peraturan kedudukan (dikongsi oleh checks dan autoPoints) ---------- */
 const WET = 300, SHOWER = 600, HIGH = 2000; // nilai berhati-hati, boleh diubah; bukan pengganti peraturan
-export const HARD = it => (!!it.bays && it.type !== 'night') || ['bed', 'fridge', 'hob', 'sink'].includes(defOf(it.type).b), SCREW = ['tv', 'wallcab', 'art', 'mirror', 'hood'];
-const SERVE = { soket: ['tv', 'tvcab', 'fridge'], tv: ['tv', 'tvcab'], hood: ['hood'], dapur: ['hob'], pemanas: ['shower'], lampud: ['mirror'] };
+export const HARD = it => (!!it.bays && it.type !== 'night') || ['bed', 'bunk', 'fridge', 'hob', 'sink', 'washer', 'dryer', 'dishwasher'].includes(defOf(it.type).b), SCREW = ['tv', 'wallcab', 'cornerwall', 'art', 'mirror', 'hood', 'ac'];
+const SERVE = { soket: ['tv', 'tvcab', 'fridge'], tv: ['tv', 'tvcab'], hood: ['hood'], dapur: ['hob', 'cooktop'], aircond: ['ac'], pemanas: ['shower'], lampud: ['mirror'] };
 const isSoket = k => ['soket', 'soketk', 'tv'].includes(k), isSuis = k => k === 'suis' || k === 'suiswh', hung = it => SCREW.includes(it.type);
 // jenis bilik, muka luar rumah dan muka tempat barang bersandar; turut dipakai oleh cadangan paip
 export const inRoom = (it, r) => inside([it.x, it.y], r.inner);
 export const isWet = (p, r) => /bilik air|tandas|toilet|bath|mandi/i.test(r.name) || p.items.some(it => ['shower', 'toilet'].includes(it.type) && inRoom(it, r));
-export const isCooled = (p, r) => /tidur|bedroom|tamu|living/i.test(r.name) || p.items.some(it => defOf(it.type).b === 'bed' && inRoom(it, r));
+export const isCooled = (p, r) => /tidur|bedroom|tamu|living/i.test(r.name) || p.items.some(it => (defOf(it.type).b === 'bed' || it.type === 'ac') && inRoom(it, r));
 export const isOuter = (p, f) => !rooms(p).some(r => inside([(f.p[0] + f.q[0]) / 2 - f.n[0] * 400, (f.p[1] + f.q[1]) / 2 - f.n[1] * 400], r.poly));
 export const itemFace = (info, it) => [...info].flatMap(([f, X]) => X.I.filter(q => q.it === it).map(q => ({ f, ...q }))).sort((a, b) => b.front - a.front || Math.abs(a.k) - Math.abs(b.k))[0];
 const boxGap = (it, q) => { const C = corners(it); return inside(q, C) ? 0 : Math.min(...C.map((a, i) => { const d = sub(C[(i + 1) % 4], a), u = clampN(dot(sub(q, a), d) / (dot(d, d) || 1), 0, 1); return dist(q, [a[0] + d[0] * u, a[1] + d[1] * u]); })); };
@@ -252,7 +252,7 @@ export function autoPoints(p) {
       && !X.O.some(({ o, s: c }) => Math.abs(c - u) < o.w / 2 + half + 40 && q.h + 150 > o.sill && q.h - 150 < o.sill + o.h)
       && !X.I.some(({ it, s0, s1 }) => HARD(it) && !(SERVE[kind] || []).includes(it.type) && u + w / 2 + 20 > s0 && u - w / 2 - 20 < s1 && q.h + hh / 2 > it.z && q.h - hh / 2 < it.z + it.h) // seluruh plat bebas
       && !(x.room && X.I.some(({ it, s0, s1 }) => u + half > s0 && u - half < s1 && it.z + it.h > q.h - 200))
-      && !(['soketk', 'dapur'].includes(kind) && X.I.some(({ it, s0, s1 }) => it.type === 'hob' && u > s0 - 100 && u < s1 + 100))
+      && !(['soketk', 'dapur'].includes(kind) && X.I.some(({ it, s0, s1 }) => ['hob', 'cooktop'].includes(it.type) && u > s0 - 100 && u < s1 + 100))
       && !(strict && X.I.some(({ it, s0, s1 }) => hung(it) && u > s0 - 40 && u < s1 + 40 && it.z + it.h > q.h && it.z < Z));
     for (const strict of [true, false]) for (let d = 0; d <= (x.max ?? 2500); d += 50) for (const g of d ? [x.dir || 1, -(x.dir || 1)] : [1]) {
       const u = Math.round(s + d * g), v = ok(u, strict) && placeOnFace(p, f, u); if (!v) continue;
@@ -264,8 +264,11 @@ export function autoPoints(p) {
   const LP = 'Lampu & kipas', SK = 'Soket', KD = 'Soket dapur', lamps = new Map();
   // 1. lampu: guna lampu dalam rekaan; kalau tiada, satu di tengah bilik
   for (const r of R) {
-    const L = p.items.filter(it => ['pendant', 'downlight'].includes(it.type) && inRoom(it, r)).map(it => ({ x: it.x, y: it.y, note: it.name })); if (!L.length) L.push({ x: r.c[0], y: r.c[1] });
-    lamps.set(r, L.map(q => newPoint('lampu', q, cir(LP)))); e.points.push(...lamps.get(r));
+    const L = p.items.filter(it => ['pendant', 'downlight'].includes(it.type) && inRoom(it, r)).map(it => ({ x: it.x, y: it.y, note: it.name }));
+    const fans = p.items.filter(it => it.type === 'fan' && inRoom(it, r)), clash = fans.some(it => dist([it.x, it.y], r.c) < 900);
+    if (!L.length) L.push({ x: r.c[0] + (clash ? 1000 : 0), y: r.c[1] }); // kipas di tengah: lampu di sebelahnya
+    lamps.set(r, L.map(q => newPoint('lampu', q, cir(LP)))); for (const it of fans) lamps.get(r).push(newPoint('kipas', { x: it.x, y: it.y, note: it.name }, cir(LP)));
+    e.points.push(...lamps.get(r));
   }
   // 2. suis di sebelah pembuka pintu. Pintu antara dua bilik memberi suis kepada bilik yang lebih kecil (yang dimasuki).
   const doors = p.openings.filter(o => o.kind === 'door').map(o => [...info.values()].flatMap(X => X.doors.filter(d => d.o === o)).sort((a, b) => a.f.room.area - b.f.room.area)).filter(S => S.length), lit = new Set(), front = d => /tamu|living|masuk|foyer/i.test(d.f.room.name);
@@ -290,7 +293,8 @@ export function autoPoints(p) {
     if (b === 'desk') put('soket', f, mid, { h: top + 150, circuit: cir(SK), note });
     if (it.type === 'basecab') { const n = Math.max(1, Math.round(it.w / 1200)); for (let i = 0; i < n; i++) put('soketk', f, s0 + (s1 - s0) * (i + .5) / n, { h: top + 240, max: it.w / n / 2, circuit: cir(KD) }); }
     if (b === 'fridge') near('soketk', a, { gang: 1, circuit: cir(KD), note }) || put('soketk', f, mid, { h: top + 150, gang: 1, max: 300, circuit: cir(KD), note });
-    if (b === 'hob') { const q = near('dapur', a, { note: 'Jika dapur elektrik' }); if (q) q.circuit = own('Dapur elektrik', r.name); }
+    if (['washer', 'dryer', 'dishwasher', 'microwave'].includes(b)) near(b === 'microwave' || b === 'dishwasher' ? 'soketk' : 'soket', a, { h: b === 'dishwasher' ? 1100 : top + 150, gang: 1, circuit: cir(b === 'microwave' || b === 'dishwasher' ? KD : SK), note });
+    if (b === 'hob' || b === 'cooktop') { const q = near('dapur', a, { note: 'Jika dapur elektrik' }); if (q) q.circuit = own('Dapur elektrik', r.name); }
     if (b === 'hood') put('hood', f, mid, { h: top + 80, max: 400, circuit: cir(KD), note });
   }
   // 5. aircond (bilik tidur & ruang tamu; dinding luar dahulu) dan pemanas air  6. sekurang-kurangnya dua soket setiap bilik kering
@@ -300,7 +304,9 @@ export function autoPoints(p) {
       const sh = p.items.find(it => it.type === 'shower' && inRoom(it, r)), a = sh && faceFor(sh), f = a?.f || long(r).find(q => !openingsOnFace(p, q).length), q = f && put('pemanas', f, a ? (a.s0 + a.s1) / 2 : f.len / 2); if (!q) continue;
       q.circuit = own('Pemanas air', r.name); const z = doors.find(S => S.some(d => d.f.room === r))?.find(d => d.f.room !== r); if (z) beside('suiswh', z, { circuit: q.circuit, note: r.name }); continue;
     }
-    if (isCooled(p, r)) for (const f of long(r).sort((a, b) => outer(b) - outer(a) || bedOn(a) - bedOn(b))) { const q = put('aircond', f, f.len / 2, { room: 900, max: f.len / 2 }); if (q) { q.circuit = own('Aircond', r.name); break; } }
+    const unit = p.items.find(it => it.type === 'ac' && inRoom(it, r)), at = unit && faceFor(unit), byUnit = at && near('aircond', at, {}); // sebelah aircond dalam rekaan
+    if (byUnit) byUnit.circuit = own('Aircond', r.name);
+    else if (isCooled(p, r)) for (const f of long(r).sort((a, b) => outer(b) - outer(a) || bedOn(a) - bedOn(b))) { const q = put('aircond', f, f.len / 2, { room: 900, max: f.len / 2 }); if (q) { q.circuit = own('Aircond', r.name); break; } }
     const n = f => pts.get(f).filter(q => isSoket(q.pt.kind)).length; let have = e.points.filter(q => (q.kind === 'soket' || q.kind === 'soketk') && pointRoom(p, q) === r).length;
     for (const f of long(r).sort((a, b) => n(a) - n(b))) if (have < 2 && put('soket', f, 400, { circuit: cir(SK) })) have++;
   }
