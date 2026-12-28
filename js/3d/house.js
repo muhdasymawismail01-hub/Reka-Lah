@@ -1,16 +1,18 @@
 // Bina rumah: dinding dengan bukaan, tingkap, pintu, papan kaki, lantai dan siling. Unit mm.
 import * as THREE from 'three';
-import { rooms, wallDir, wallLen } from '../model.js';
+import { ceilingOf, dot, floorTiles, rooms, sideOf, sub, wallDir, wallLen } from '../model.js';
 import { doorStyle, lets, oneSided } from '../doors.js';
-import { floorMaterial, memo } from './materials.js';
+import { buildCeiling, coveLights, surface } from './ceiling.js';
+import { dropTiles, floorMaterial, gridStart, TILE_FLOOR, tileMaterial, wallPaint } from './materials.js';
 import { aoStrips, free, helper, yardShadow } from './shadows.js';
+import { mapUV } from './shapes.js';
+import { buildSkin, skinDepth } from './skins.js';
 
-const wallPaint = (hex, r = .92) => memo('d' + hex + r, () =>
-  new THREE.MeshStandardMaterial({ color: hex, roughness: r, envMapIntensity: .55, shadowSide: THREE.DoubleSide }));
 const TRIM = () => wallPaint('#f6f4ef', .5), STUB = () => wallPaint('#55504c'), HANDLE = () => wallPaint('#2a2a2c', .4);
 const glass = new THREE.MeshStandardMaterial({ color: '#d7e8ee', roughness: .05, transparent: true, opacity: .12, depthWrite: false });
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // hanya menghasilkan bayang
 const FRAME = 45, STUB_H = 90; // lebar bingkai bukaan; tinggi tunggul dinding yang disorok
+function roof(m) { helper(m).castShadow = m.userData.roof = true; return m; }
 
 // had kawasan dalam meter: dinding, atau barang kalau tiada dinding
 export function bounds(p) {
@@ -68,13 +70,13 @@ function stubs(g, { e0, e1, h }, openings) { // tunggul rendah yang tinggal apab
   }
   slab(g, STUB(), at, e1, 0, STUB_H, -h, h);
 }
-function openingFrame(g, o, a, b, top, z) {
-  slab(g, TRIM(), a, a + FRAME, o.sill, top, -z, z); slab(g, TRIM(), b - FRAME, b, o.sill, top, -z, z);
-  slab(g, TRIM(), a + FRAME, b - FRAME, top - FRAME, top, -z, z);
+function openingFrame(g, o, a, b, top, z0, z1) {
+  slab(g, TRIM(), a, a + FRAME, o.sill, top, z0, z1); slab(g, TRIM(), b - FRAME, b, o.sill, top, z0, z1);
+  slab(g, TRIM(), a + FRAME, b - FRAME, top - FRAME, top, z0, z1);
 }
-function windowPane(g, o, a, b, top, z) {
+function windowPane(g, o, a, b, top, z0, z1) {
   const n = Math.max(1, Math.round(o.w / 900));
-  slab(g, TRIM(), a, b, o.sill, o.sill + 30, -z - 25, z + 25);
+  slab(g, TRIM(), a, b, o.sill, o.sill + 30, z0 - 25, z1 + 25);
   for (let i = 1; i < n; i++) { const x = a + o.w * i / n; slab(g, TRIM(), x - 22, x + 22, o.sill, top, -25, 25); }
   const pane = slab(g, glass, a + FRAME, b - FRAME, o.sill + 30, top - FRAME, -4, 4, false);
   if (pane) pane.userData.glass = true;
@@ -131,29 +133,31 @@ function buildWall(p, w, R) {
   const joined = e => p.walls.some(v => v !== w && (near(v.a, e) || near(v.b, e)));
   const box = { e0: joined(w.a) ? 1 - h : 0, e1: L + (joined(w.b) ? h - 1 : 0), H, h };
   const openings = p.openings.filter(o => o.wall === w.id).sort((a, b) => a.pos - b.pos);
-  const edges = R.flatMap(r => r.edges.filter(e => e.wall === w)), m = wallPaint(w.color || p.wallColor), whole = pierced(box, openings);
+  const own = R.flatMap(r => r.edges.filter(e => e.wall === w).map(e => ({ r, e }))), edges = own.map(q => q.e), m = wallPaint(w.color || p.wallColor), whole = pierced(box, openings);
   for (const q of [g, stub]) { q.position.set(w.a[0], 0, w.a[1]); q.rotation.y = -Math.atan2(d[1], d[0]); }
   if (whole) { const q = new THREE.Mesh(whole, m); q.castShadow = q.receiveShadow = true; g.add(q); }
   else pieces(g, m, box, openings);
   stubs(stub, box, openings);
+  const [z0, z1] = [-1, 1].map(s => s * (h + Math.max(8, ...edges.filter(e => sideOf(w, e) === s).map(e => skinDepth(e) + 3)))); // bingkai melepasi kemasan
   for (const o of openings) {
     const a = o.pos - o.w / 2, b = a + o.w, top = o.sill + o.h;
-    openingFrame(g, o, a, b, top, h + 8);
-    o.kind === 'window' ? windowPane(g, o, a, b, top, h + 8) : FILL[doorStyle(o)](g, o, a, b, top, h);
+    openingFrame(g, o, a, b, top, z0, z1);
+    o.kind === 'window' ? windowPane(g, o, a, b, top, z0, z1) : FILL[doorStyle(o)](g, o, a, b, top, h);
   }
-  skirting(g, w, d, h, edges, openings.filter(o => o.kind === 'door'));
-  const cap = helper(new THREE.Mesh(new THREE.BoxGeometry(L + w.t + 100, 60, w.t + 100), unseen)); // tutup celah cahaya di atas dinding
-  cap.position.set(L / 2, H + 31, 0); cap.castShadow = true; cap.userData.roof = true; g.add(cap);
+  for (const { r, e } of own) { const q = buildSkin(p, r, e); if (q) g.add(q); }
+  skirting(g, w, d, h, edges.filter(e => !skinDepth(e)), openings.filter(o => o.kind === 'door'));
+  const cap = roof(new THREE.Mesh(new THREE.BoxGeometry(L + w.t + 100, 60, w.t + 100), unseen)); // tutup celah cahaya di atas dinding
+  cap.position.set(L / 2, H + 31, 0); g.add(cap);
   return { w, g, stub, sides: edges.map(e => e.n), a: w.a, d };
 }
 
 /* ---------- gelap lembut di sudut ---------- */
 const turnsIn = (a, b) => a.d[0] * b.d[1] - a.d[1] * b.d[0] > .1; // sudut dalam, bukan sudut keluar
-function edgeShade(p, edges, i, floor, side) { // e.p → e.q ialah muka dalam dinding
-  const e = edges[i], w = e.wall, H = p.height, L = Math.hypot(e.q[0] - e.p[0], e.q[1] - e.p[1]), W = Math.min(420, H / 3);
+function edgeShade(p, r, i, floor, side) { // e.p → e.q ialah muka dalam dinding; H = siling di tepi dinding
+  const { edges } = r, e = edges[i], w = e.wall, H = ceilingOf(p, r).low, deep = skinDepth(e), foot = deep ? 0 : 80, L = Math.hypot(e.q[0] - e.p[0], e.q[1] - e.p[1]), W = Math.min(420, H / 3);
   if (L < 60) return;
   const n = [e.n[0], 0, e.n[1]], inward = n.map(q => q * W), along = l => [e.d[0] * l, 0, e.d[1] * l];
-  const at = (s, y) => [e.p[0] + e.d[0] * s, y, e.p[1] + e.d[1] * s];
+  const at = (s, y) => [0, 1, 2].map(k => k === 1 ? y : e.p[k / 2] + e.d[k / 2] * s + e.n[k / 2] * deep);
   floor.add(at(0, 0), along(L), inward, [0, 1, 0], .42); floor.add(at(0, H), along(L), inward, [0, -1, 0], .3);
 
   const wd = wallDir(w), same = Math.sign(e.d[0] * wd[0] + e.d[1] * wd[1]), s0 = (w.a[0] - e.p[0]) * e.d[0] + (w.a[1] - e.p[1]) * e.d[1];
@@ -164,7 +168,7 @@ function edgeShade(p, edges, i, floor, side) { // e.p → e.q ialah muka dalam d
   if (O.every(q => q.top < H - W)) side.add(at(0, H), along(L), [0, -W, 0], n, .26);
   let from = 0;
   for (const q of [...O.filter(q => q.sill < 380), { a: L, b: L }]) {
-    if (q.a - from > 20) side.add(at(from, 80), along(q.a - from), [0, 300, 0], n, .16);
+    if (q.a - from > 20) side.add(at(from, foot), along(q.a - from), [0, 300, 0], n, .16);
     from = q.b;
   }
   const start = Math.min(W, L / 2, ...O.map(q => q.a)), end = Math.min(W, L / 2, ...O.map(q => L - q.b)), k = edges.length;
@@ -175,26 +179,26 @@ function cornerShade(p, R, walls, group) {
   const floor = aoStrips(), sides = new Map();
   for (const r of R) r.edges.forEach((e, i) => {
     if (!sides.has(e.wall)) sides.set(e.wall, aoStrips());
-    edgeShade(p, r.edges, i, floor, sides.get(e.wall));
+    edgeShade(p, r, i, floor, sides.get(e.wall));
   });
   if (R.length) group.add(floor.mesh());
   for (const q of walls) if (sides.has(q.w)) { q.ao = sides.get(q.w).mesh(); group.add(q.ao); }
 }
 
 /* ---------- lantai dan siling ---------- */
-function surface(shape, m, y, faceUp) { // ShapeGeometry menghadap +z; putaran ini menghadapkannya ke bawah
-  const geo = new THREE.ShapeGeometry(shape), q = new THREE.Mesh(geo, m);
-  q.scale.setScalar(1000); q.rotation.x = Math.PI / 2; q.position.y = y; q.receiveShadow = true;
-  if (!faceUp) return q;
-  const idx = geo.index.array, n = geo.attributes.normal;
-  for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-  for (let i = 0; i < n.count; i++) n.setZ(i, -1);
+function floorOf(r) {
+  const g = floorTiles(r); if (!g) return surface(r.poly, floorMaterial(r.floor), 0, true);
+  const { w, t } = g.tile, { material, size } = tileMaterial({ ...TILE_FLOOR[r.floor], w, t }), q = surface(r.poly, material, 0, true);
+  const start = [gridStart(g.xs, w), gridStart(g.ys, t)];
+  mapUV(q.geometry, (x, y) => [g.u, g.v].map((d, i) => (dot(sub([x * 1000, y * 1000], g.o), d) - start[i]) / size[i]));
   return q;
 }
 function buildRoom(p, r, group) {
-  const shape = new THREE.Shape(r.poly.map(q => new THREE.Vector2(q[0] / 1000, q[1] / 1000)));
-  const floor = surface(shape, floorMaterial(r.floor), 0, true), ceil = surface(shape, wallPaint('#fbfaf7'), p.height, false);
-  floor.userData.floor = true; ceil.userData.ceil = true; group.add(floor, ceil);
+  const floor = floorOf(r), { ceil, lid } = buildCeiling(p, r);
+  floor.userData.floor = true; group.add(floor, ...ceil);
+  if (lid) group.add(lid);
+  if (r.ceil) group.add(roof(surface(r.poly, unseen, p.height, false))); // ruang di atas siling kapur tetap gelap
+  return lid;
 }
 function tempFloor(x, z, r) { // tapak sementara sebelum ada bilik
   const q = new THREE.Mesh(new THREE.CircleGeometry(r * 1000 + 2500, 64), wallPaint('#d9d3c8'));
@@ -206,7 +210,7 @@ export function createHouse() {
   const group = new THREE.Group(), yard = yardShadow();
   let key = '', castKey = '';
   const house = {
-    group, rooms: [], walls: [],
+    group, rooms: [], walls: [], lids: [], // lids: bahagian tegak siling, hanya dilukis apabila kamera di bawah siling
     update(p) { // bina semula hanya apabila dinding, bukaan atau bilik berubah
       const R = rooms(p), B = bounds(p), open = !R.length, spot = [Math.round(B.x), Math.round(B.z), Math.ceil(B.r)];
       const now = JSON.stringify([p.walls, p.openings, p.rooms, p.height, p.wallColor, open && spot]);
@@ -216,7 +220,7 @@ export function createHouse() {
       for (const q of house.walls) group.add(q.g, q.stub);
       cornerShade(p, R, house.walls, group);
       group.add(open ? tempFloor(...spot) : yard(R, B));
-      for (const r of R) buildRoom(p, r, group);
+      house.lids = R.map(r => buildRoom(p, r, group)).filter(Boolean); dropTiles();
     },
     // siling dan dinding menghalang cahaya di dalam rumah; pada siang mod luar, cahaya dibiarkan masuk
     setLight(walk, night) {
@@ -229,9 +233,10 @@ export function createHouse() {
       if (now === castKey) return;
       castKey = now;
       for (const q of house.walls) q.g.traverse(m => {
-        if (m.isMesh && !m.userData.glass && !m.userData.helper) m.castShadow = walk || night;
+        if (m.isMesh && !m.userData.glass && !m.userData.helper && !m.userData.skin) m.castShadow = walk || night;
       });
     },
+    coves: p => coveLights(p, house.rooms),
     // tingkap yang membuka ke luar: normal menghala ke dalam bilik (meter)
     windows: p => p.openings.filter(lets).flatMap(o => {
       const q = house.walls.find(v => v.w.id === o.wall);

@@ -243,6 +243,108 @@ export function placeTag(P, taken, c, shape, n, ok = () => true, code = '') {
   P.tag(...best, n, inside(best, shape) && !thin ? null : [c[0] + (best[0] - c[0]) * k, c[1] + (best[1] - c[1]) * k], code);
 }
 
+/* ---------- cari ruang kosong ---------- */
+const VAL = 2.4; // saiz huruf ukuran
+const crowded = (P, B, avoid) => avoid.some(z => touch(z, B, 0)) || P.boxes.some(z => touch(z, B, 0));
+// Tengah kotak w × h yang bebas di dalam poligon I dan di luar hole, paling dekat dengan near; null kalau tiada.
+export function freeSpot(P, I, w, h, near, avoid = [], hole = null) {
+  const [X0, Y0, X1, Y1] = box(I),
+    N = 36,
+    third = [-0.5, -0.17, 0.17, 0.5];
+  let best = null,
+    far = Infinity;
+  for (let i = 1; i < N; i++)
+    for (let j = 1; j < N; j++) {
+      const q = [X0 + ((X1 - X0) * i) / N, Y0 + ((Y1 - Y0) * j) / N],
+        v = gapOf(q, near);
+      if (v >= far) continue;
+      const pts = third.flatMap(a => [-0.5, 0, 0.5].map(b => [q[0] + a * w, q[1] + b * h]));
+      if (!pts.every(z => inside(z, I) && !(hole && inside(z, hole)))) continue;
+      if (crowded(P, [pts[0], pts[9], pts[11], pts[2]], avoid)) continue;
+      best = q;
+      far = v;
+    }
+  return best;
+}
+// Ukuran a→b di dalam lukisan. Nilai digelongsorkan ke tempat bebas; shift = anjakan garis (mm kertas) ke arah n.
+// Pulangkan kawasan garis untuk dielak oleh teks lain, atau null kalau tiada tempat untuk nilai.
+export function measure(P, a, b, value, avoid = [], n = [0, 0], shift = [0]) {
+  const L = gapOf(a, b);
+  if (L < 0.02) return null;
+  const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L],
+    w = tw(value, VAL) + 1,
+    out = (w / 2 + 1) / L,
+    turn = d[0] < -0.01 || (Math.abs(d[0]) <= 0.01 && d[1] > 0) ? -1 : 1, // teks sentiasa boleh dibaca dari bawah atau kanan
+    e = [d[0] * turn, d[1] * turn],
+    u = [e[1], -e[0]];
+  const spots = w < L - 1 ? [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8] : [1 + out, -out];
+  for (const k of shift)
+    for (const f of spots) {
+      const to = (t, m = 0) => [a[0] + n[0] * k + d[0] * L * t + u[0] * m, a[1] + n[1] * k + d[1] * L * t + u[1] * m],
+        c = to(f, 0.8),
+        half = w / 2 / L;
+      if (Math.min(f, 1 - f) > 0 && half > Math.min(f, 1 - f)) continue;
+      if (crowded(P, [to(f - half, 0.4), to(f + half, 0.4), to(f + half, 0.9 + VAL * 0.8), to(f - half, 0.9 + VAL * 0.8)], avoid)) continue;
+      if (k) for (const q of [a, b]) P.line(q[0], q[1], q[0] + n[0] * (k + 0.8), q[1] + n[1] * (k + 0.8), 0.1, DIM);
+      const from = to(Math.min(0, f - half)),
+        end = to(Math.max(1, f + half));
+      P.line(...from, ...end, 0.13, DIM);
+      for (const q of [to(0), to(1)]) {
+        const m = [(d[0] + u[0]) * 0.8, (d[1] + u[1]) * 0.8];
+        P.line(q[0] - m[0], q[1] - m[1], q[0] + m[0], q[1] + m[1], 0.3, DIM);
+      }
+      P.note(...c, value, VAL, { a: 'middle', r: Math.atan2(e[1], e[0]) / RAD, c: DIM });
+      return [to(0, -0.5), to(1, -0.5), to(1, 0.5), to(0, 0.5)];
+    }
+  return null;
+}
+// Teks di ruang kosong poligon I dengan garis penunjuk ke pt. false kalau tiada ruang.
+export function callout(P, I, pt, text, avoid = [], c = INK) {
+  const w = tw(text, 2.6, 1) + 1.4,
+    q = freeSpot(P, I, w, 3.6, pt, avoid);
+  if (!q) return false;
+  const [dx, dy] = [pt[0] - q[0], pt[1] - q[1]],
+    k = Math.min(1, w / 2 / Math.abs(dx || 1e-9), 1.6 / Math.abs(dy || 1e-9));
+  P.line(q[0] + dx * k, q[1] + dy * k, ...pt, 0.15, c);
+  P.note(q[0], q[1] + 0.9, text, 2.6, { a: 'middle', b: 1, c });
+  return true;
+}
+// Lajur petunjuk di kanan. y bergerak ke bawah setiap kali sesuatu ditulis.
+export function sidebar(P, x, y, W) {
+  return {
+    y,
+    head(t) {
+      this.y += 3;
+      P.text(x, this.y, t, 3.4, { b: 1, c: DIM });
+      this.y += 5.4;
+    },
+    // draw(x tengah simbol, y tengah) kemudian teks di sebelahnya
+    row(draw, t) {
+      draw(x + 5, this.y - 1);
+      for (const q of wrap(t, 2.6, W - 13)) {
+        P.text(x + 13, this.y, q, 2.6);
+        this.y += 3.5;
+      }
+      this.y += 2;
+    },
+    pair(name, value) {
+      P.text(x, this.y, name, 2.6, { c: SOFT });
+      for (const q of wrap(value, 2.8, W - 32, 1)) {
+        P.text(x + 32, this.y, q, 2.8, { b: 1 });
+        this.y += 3.6;
+      }
+      this.y += 1.4;
+    },
+    para(t) {
+      for (const q of wrap(t, 2.6, W)) {
+        P.text(x, this.y, q, 2.6);
+        this.y += 3.5;
+      }
+      this.y += 1;
+    },
+  };
+}
+
 /* ---------- helaian ---------- */
 // Jadual bersambung. sections = [{ head, note, col: [[tajuk, lebar mm], …], data: [[sel, …], …] }]; jumlah lebar ≤ 396.
 // Baris panjang dipecahkan, helaian ditambah ikut keperluan.

@@ -6,6 +6,7 @@ import * as store from './store.js';
 import { say } from './dom.js';
 import { t } from './i18n.js';
 import { cleanElec } from './wiring.js';
+import { cleanPipe } from './pipe.js';
 
 const MAX_UNDO = 80;
 export const app = {
@@ -28,6 +29,7 @@ function persist() {
 }
 export function commit() {
   cleanElec(app.p);
+  cleanPipe(app.p);
   const now = JSON.stringify(app.p);
   if (now !== saved) {
     past.push(saved);
@@ -74,7 +76,7 @@ export function openProject(p, isNew) {
 
 /* ---------- pilihan ---------- */
 export const roomAt = q => M.rooms(app.p).find(r => M.inside(q, r.poly));
-const LIST = { item: p => p.items, wall: p => p.walls, open: p => p.openings, point: p => p.elec?.points || [] };
+const LIST = { item: p => p.items, wall: p => p.walls, open: p => p.openings, point: p => p.elec?.points || [], pipe: p => p.pipe?.points || [] };
 export const itemById = id => app.p.items.find(i => i.id === id);
 export const selected = kind => {
   const s = app.sel;
@@ -103,7 +105,7 @@ export function select(s) {
 }
 export function setTool(tool) {
   if (app.tool === 'dinding' && tool !== 'dinding') app.plan.stop();
-  if (app.tool === 'wiring' || tool === 'wiring') app.sel = null;
+  if ([app.tool, tool].some(q => q === 'wiring' || q === 'paip')) app.sel = null;
   app.tool = tool;
   app.many = false;
   app.toolChanged();

@@ -44,7 +44,7 @@ function drawDoor(P, at, w, o) {
     for (let i = 1; i < pts.length; i++) P.line(...pts[i - 1], ...pts[i], 0.25);
   }
 }
-function looseWalls(p) {
+export function looseWalls(p) {
   const used = new Set(rooms(p).flatMap(r => r.faces.flatMap(f => f.walls)));
   return p.walls.filter(w => !used.has(w.id));
 }
@@ -66,8 +66,9 @@ export function stubs(p, f) {
 }
 
 // Skala dan kedudukan pelan. at([x, y]) menukar mm bilik kepada mm kertas; reserve = lebar kosong di kanan untuk petunjuk.
+// frame = kawasan kertas [x, y, lebar, tinggi].
 // taken = pusat nombor dan huruf, solid = bentuk yang patut dielak oleh huruf dan nama bilik.
-export function planLayout(p, reserve = 0) {
+export function planLayout(p, reserve = 0, frame = [MX, MX, PW - 2 * MX, PH - TB - 2 * MX]) {
   const doors = p.openings
     .filter(o => o.kind === 'door')
     .map(o =>
@@ -79,8 +80,8 @@ export function planLayout(p, reserve = 0) {
   const ends = p.walls.flatMap(w => [w.a, w.b]),
     A = box(ends),
     C = box([...ends, ...doors.flat(), ...p.items.flatMap(corners)]);
-  const W = PW - 2 * MX - reserve,
-    H = PH - TB - 2 * MX;
+  const [X0, Y0, , H] = frame,
+    W = frame[2] - reserve;
   const extent = s => [
     Math.min(A[0] / s - 24, C[0] / s - 6),
     Math.min(A[1] / s - 22, C[1] / s - 4),
@@ -92,8 +93,8 @@ export function planLayout(p, reserve = 0) {
       return e[2] - e[0] <= W && e[3] - e[1] <= H;
     }),
     e = extent(s);
-  const ox = MX + (W - e[2] - e[0]) / 2,
-    oy = MX + (H - e[3] - e[1]) / 2,
+  const ox = X0 + (W - e[2] - e[0]) / 2,
+    oy = Y0 + (H - e[3] - e[1]) / 2,
     at = q => [ox + q[0] / s, oy + q[1] / s];
   const solid = [...p.items.filter(i => !defOf(i.type).flat).map(i => corners(i).map(at)), ...doors.map(D => D.map(at))];
   return { p, s, at, R: rooms(p), A, taken: [], solid };
@@ -206,12 +207,13 @@ export function planLetters(P, { at, R, taken, solid }, faces = R.flatMap(r => r
 }
 
 /* ---------- ukuran ---------- */
-export function planDims(P, { p, s, at, R, A }) {
+// openings = false: panjang dinding sahaja, tanpa pintu, tingkap dan sekatan.
+export function planDims(P, { p, s, at, R, A }, openings = true) {
   const outer = [],
     inner = [],
     seen = new Set();
   const along = f => u => at([f.p[0] + f.d[0] * u, f.p[1] + f.d[1] * u]);
-  const cuts = f => [...openingsOnFace(p, f).flatMap(({ o, s: u }) => [u - o.w / 2, u + o.w / 2]), ...stubs(p, f).flat()];
+  const cuts = f => (openings ? [...openingsOnFace(p, f).flatMap(({ o, s: u }) => [u - o.w / 2, u + o.w / 2]), ...stubs(p, f).flat()] : []);
   const shared = (r, f) => R.some(q => q !== r && q.faces.some(g => g.walls.some(w => f.walls.includes(w))));
   for (const r of R) for (const f of r.faces) (shared(r, f) ? inner : outer).push([r, f]);
   for (const [, f] of outer) {
@@ -227,7 +229,7 @@ export function planDims(P, { p, s, at, R, A }) {
     const span = R.indexOf(r) + '/' + f.len,
       parallel = g => Math.abs(g.d[0] * f.d[0] + g.d[1] * f.d[1]) > 0.99;
     const known = seen.has(span) || outer.some(([q, g]) => q === r && g.len === f.len && parallel(g));
-    const fresh = openingsOnFace(p, f).filter(({ o }) => !seen.has(o.id));
+    const fresh = openings ? openingsOnFace(p, f).filter(({ o }) => !seen.has(o.id)) : [];
     if (known && !fresh.length) continue;
     fresh.forEach(({ o }) => seen.add(o.id));
     seen.add(span);
@@ -236,7 +238,7 @@ export function planDims(P, { p, s, at, R, A }) {
   for (const w of looseWalls(p)) {
     const d = wallDir(w),
       L = Math.round(wallLen(w)),
-      O = wallOpenings(p, w).flatMap(edges),
+      O = openings ? wallOpenings(p, w).flatMap(edges) : [],
       pt = u => at(onWall(w, u));
     let n = [-d[1], d[0]],
       g = w.t / 2 / s + 1; // di sebelah luar pelan

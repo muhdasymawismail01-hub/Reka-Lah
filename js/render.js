@@ -4,7 +4,8 @@
 // startRender(opsi)    -> Promise<kawalan>
 //   ...view.renderInputs()   scene dan camera hidup (sudah di-cull; hanya dibaca, tidak diubah), windows, lamps, night (meter, ruang dunia)
 //      windows [{center, normal ke dalam bilik, w, h}]   lamps [{pos, kind}]: hanya jika tiada mesh bertanda userData.bulb
-//      penanda dalam scene: userData.ceil, bulb, glass, helper / blob (diabaikan)
+//      coves [{pos, n ke tengah bilik, len}]: jalur lampu tersorok di atas siling keliling
+//      penanda dalam scene: userData.ceil ('tepi' = bahagian keliling yang turun), bulb, glass, helper / blob (diabaikan)
 //   width, height      saiz gambar akhir (piksel)
 //   quality            'cepat' | 'tinggi'
 //   onStage(teks)      peringkat persediaan (tr('Menyusun model…'))
@@ -175,7 +176,7 @@ function readRooms(scene) {
   const out = [], v = [0, 1, 2].map(() => new THREE.Vector3()); scene.traverse(o => {
     if (!o.userData.ceil || !o.isMesh) return; const g = o.geometry, a = g.attributes.position, ix = g.index, b = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); let A = 0, x = 0, z = 0, y = 0;
     for (let i = 0; i < (ix ? ix.count : a.count); i += 3) { v.forEach((q, k) => q.fromBufferAttribute(a, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld)); const t = Math.abs((v[1].x - v[0].x) * (v[2].z - v[0].z) - (v[2].x - v[0].x) * (v[1].z - v[0].z)) / 2; A += t; x += t * (v[0].x + v[1].x + v[2].x) / 3; z += t * (v[0].z + v[1].z + v[2].z) / 3; y = v[0].y; }
-    if (A > .1) { const k = Math.sqrt(A / Math.max(.1, b.x * b.z)); out.push({ mesh: o, c: [x / A, z / A], w: b.x * k, d: b.z * k, H: y }); }
+    if (A > .1) { const k = Math.sqrt(A / Math.max(.1, b.x * b.z)); out.push({ mesh: o, main: o.userData.ceil !== 'tepi', c: [x / A, z / A], w: b.x * k, d: b.z * k, H: y }); }
   }); return out;
 }
 const under = (rooms, p) => { const R = new THREE.Raycaster(p, new THREE.Vector3(0, 1, 0)), M = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), hit = rooms.some(r => { const q = new THREE.Mesh(r.mesh.geometry, M); q.matrixWorld.copy(r.mesh.matrixWorld); return R.intersectObject(q, false).length > 0; }); M.dispose(); return hit; };
@@ -183,7 +184,7 @@ const portal = w => w.center ? { pos: w.center.map((v, i) => v + w.normal[i] * .
 // kedudukan lampu daripada mesh mentol; cakera leper = lampu siling menyuluh ke bawah
 const fromBulbs = B => B.map(b => { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(s.x, s.z) / 2, down = s.y < r * .4; return { pos: [c.x, down ? b.min.y - .01 : c.y, c.z], r, down, k: down ? Math.min(1.2, .5 + r * 3) : 1 }; });
 const fromKind = L => L.map(l => l.kind ? { pos: l.pos, down: l.kind === 'downlight', r: l.kind === 'downlight' ? .13 : .1 } : l);
-function makeLights({ windows, lamps, rooms, night, closed, centre, radius }) {
+function makeLights({ windows, lamps, coves, rooms, night, closed, centre, radius }) {
   const L = [], v = (x, y, z) => new THREE.Vector3(x, y, z), area = (c, k, w, h, pos, to) => { const l = new THREE.RectAreaLight(c, k, w, h); l.position.copy(pos); l.lookAt(to); l.updateMatrixWorld(true); L.push(l); };
   if (closed) for (const w of windows) { const c = v(...w.pos), k = w.k ?? 1; area(night ? '#6f86c8' : '#e3eefc', (night ? .035 : 7) * k, w.w, w.h, c, c.clone().add(v(w.n[0], 0, w.n[1]))); }
   // matahari: segi empat besar yang jauh, tepi bayang lembut. Dipusing supaya masuk melalui tingkap paling besar.
@@ -195,7 +196,8 @@ function makeLights({ windows, lamps, rooms, night, closed, centre, radius }) {
     else { const q = new THREE.PointLight('#ffd8b0', 3.2 * k, 0, 2); q.radius = Math.min(.12, Math.max(.02, l.r * .6)); q.position.set(...l.pos); q.updateMatrixWorld(true); L.push(q); }
   }
   // isian siling yang lembut: ganti lampu siling biasa pada waktu malam; siang hanya sedikit supaya sudut gelap masih jelas
-  for (const r of rooms) if (closed || night) area(night ? '#ffe4cb' : '#f4f2ee', (night ? .55 : .22) * (closed ? 1 : .8), Math.max(.5, r.w * .6), Math.max(.5, r.d * .6), v(r.c[0], r.H - .02, r.c[1]), v(r.c[0], 0, r.c[1] + 1e-3));
+  for (const r of rooms) if (r.main && (closed || night)) area(night ? '#ffe4cb' : '#f4f2ee', (night ? .55 : .22) * (closed ? 1 : .8), Math.max(.5, r.w * .6), Math.max(.5, r.d * .6), v(r.c[0], r.H - .02, r.c[1]), v(r.c[0], 0, r.c[1] + 1e-3));
+  for (const c of coves) { const q = v(...c.pos); area('#ffc98a', night ? 22 : 9, c.len, .04, q, q.clone().add(v(c.n[0] * .4, 1, c.n[1] * .4))); } // menyuluh ke atas dan ke tengah
   return L;
 }
 // Langit dan pemandangan kabur di luar (equirect). Malam: biru gelap dengan sedikit cahaya bandar.
@@ -286,7 +288,7 @@ export async function startRender(o) {
     const tracer = keep(new PathTracingRenderer(renderer)), mt = keep(tracer.material); patch(mt); for (const x of [mt.bvh, mt.attributesArray, mt.materialIndexAttribute, mt.materials, mt.envMapInfo, mt.lights.tex, mt.stratifiedTexture, mt.stratifiedOffsetTexture, mt.textures, mt.iesProfiles]) if (x?.dispose) keep(x);
     mt.bvh.updateFrom(bvh); const A = geo.attributes; mt.attributesArray.updateFrom(A.normal, A.tangent, A.uv, A.color); mt.materialIndexAttribute.updateFrom(A.materialIndex);
     const textures = getTextures(mats), size = textures.length > 14 ? Math.min(1024, Q.tex) : Q.tex; mt.textures.setTextures(renderer, textures, size, size); mt.materials.updateFrom(mats, textures);
-    const L = makeLights({ windows, lamps: bulbs.length ? fromBulbs(bulbs) : fromKind(o.lamps || []), rooms, night, closed, centre, radius }); mt.lights.updateFrom(L, []); L.forEach((l, i) => { if (l.isPointLight) mt.lights.tex.image.data[i * 24 + 16] = l.radius; }); mt.lights.tex.needsUpdate = true;
+    const L = makeLights({ windows, lamps: bulbs.length ? fromBulbs(bulbs) : fromKind(o.lamps || []), coves: low ? o.coves || [] : [], rooms, night, closed, centre, radius }); mt.lights.updateFrom(L, []); L.forEach((l, i) => { if (l.isPointLight) mt.lights.tex.image.data[i * 24 + 16] = l.radius; }); mt.lights.tex.needsUpdate = true;
     const env = keep(skyMap(night, closed)), pano = o.scene.background; mt.backgroundMap = pano?.isTexture && pano.mapping === THREE.EquirectangularReflectionMapping ? keep(Object.assign(pano.clone(), { needsUpdate: true })) : env; mt.backgroundAlpha = 1; mt.backgroundIntensity = closed ? night ? .5 : 4.2 : night ? .12 : 1; mt.backgroundBlur = 0;
     mt.envMapInfo.updateFrom(env); mt.environmentIntensity = closed ? 0 : night ? .1 : .95; mt.uniforms.envProb.value = closed ? 0 : night ? .25 : .6; mt.uniforms.tail.value = night ? .06 : closed ? .3 : .35; mt.uniforms.clampMax.value = night ? 2.5 : 5;
     mt.bounces = Q.bounces; mt.transmissiveBounces = 6; mt.filterGlossyFactor = .25; tracer.setCamera(cam); tracer.setSize(W, H); tracer.alpha = !gl.getExtension('EXT_float_blend');

@@ -15,13 +15,15 @@ Reka-Lah ialah app reka bentuk dalaman yang berjalan dalam browser. Lukis pelan 
 - Katalog perabot, perkakas, hiasan dan kabinet built-in, dengan pilihan gaya dan kemasan.
 - 3D: lihat dari luar atau berjalan dalam rumah, cahaya siang dan malam, simpan sudut kamera dan gambar PNG.
 - Render realistik untuk gambar yang lebih cantik (perlukan kad grafik yang menyokong WebGL 2).
+- Kemasan dinding (jubin, marmar, panel kayu, wainscoting), susunan jubin lantai, siling kapur dan lampu tersorok, dengan pelan siling, pelan jubin dan jadual kemasan.
+- Paip & aircond: titik air, buangan dan aircond, laluan, amaran, x-ray 3D, dan jadual untuk tukang.
 - Wiring: letak suis, soket dan lampu, laluan konduit ikut litar, amaran, dan jadual untuk wireman.
 - Mod **Bentang** skrin penuh untuk ditunjukkan kepada pelanggan.
 - Lukisan tukang A3: pelan lantai, pandangan dinding, butiran kabinet dan senarai barang, boleh disimpan sebagai PDF.
 - Antara muka Bahasa Melayu dan Inggeris, undur dan buat semula.
 - Projek disimpan dalam browser anda. Simpan juga **fail projek** sebagai salinan selamat atau untuk dibuka di komputer lain.
 
-Semua ukuran mesti disahkan di tapak sebelum kerja dimulakan. Lukisan wiring menunjukkan laluan dan kedudukan sahaja; kerja elektrik mesti diputuskan dan dilaksanakan oleh orang yang kompeten dan berdaftar.
+Semua ukuran mesti disahkan di tapak sebelum kerja dimulakan. Lukisan wiring menunjukkan laluan dan kedudukan sahaja; kerja elektrik mesti diputuskan dan dilaksanakan oleh orang yang kompeten dan berdaftar. Lukisan paip dan aircond juga menunjukkan kedudukan dan laluan sahaja; saiz paip, tekanan, kelulusan dan kapasiti aircond ditentukan oleh tukang paip dan kontraktor aircond berlesen.
 
 ### Jalankan di komputer sendiri
 
@@ -51,7 +53,7 @@ Ujian dijalankan dengan Node.js 22 dan 24.
 | Lokasi | Isi |
 | --- | --- |
 | `index.html`, `*.css` | Halaman dan rupa app |
-| `js/` | Kod app: model projek dan geometri, pelan 2D, panel dan dialog, lukisan tukang (`draw-*.js`, `drawings.js`), wiring (`wiring*.js`) |
+| `js/` | Kod app: model projek dan geometri, pelan 2D, panel dan dialog, lukisan tukang (`draw-*.js`, `drawings.js`), wiring (`wiring*.js`), paip dan aircond (`pipe*.js`) |
 | `js/3d/` | Binaan 3D: rumah, perabot, bahan, cahaya dan kamera |
 | `vendor/` | Pustaka pihak ketiga |
 | `tests/` | Ujian automatik |
@@ -70,13 +72,15 @@ Reka-Lah is an interior design app that runs in the browser. Draw a floor plan i
 - Catalogue of furniture, appliances, decor and built-in cabinets, with styles and finishes.
 - 3D: orbit or walk through the house, day and night light, saved camera angles and PNG pictures.
 - Realistic render for better-looking pictures (needs a graphics card with WebGL 2).
+- Wall finishes (tiles, marble, wood slats, wainscoting), floor tile layout, plaster ceilings and cove light, with ceiling plan, tile plan and finish schedule.
+- Pipes & air-cond: water, waste and air-conditioner points, routes, warnings, 3D x-ray, and schedules for contractors.
 - Wiring: place switches, sockets and lights, conduit routes per circuit, warnings, and schedules for the wireman.
 - Full-screen **Present** mode for showing clients.
 - A3 workshop drawings: floor plan, wall elevations, cabinet details and item schedule, saved as PDF.
 - Malay and English interface, undo and redo.
 - Projects are saved in your browser. Also save a **project file** as a safe copy or to open on another computer.
 
-Verify all dimensions on site before work begins. Wiring drawings show routes and positions only; electrical work must be decided and carried out by a competent, registered person.
+Verify all dimensions on site before work begins. Wiring drawings show routes and positions only; electrical work must be decided and carried out by a competent, registered person. Pipe and air-cond drawings also show positions and routes only; pipe sizes, pressure, approvals and air-cond capacity are decided by a licensed plumber and air-cond contractor.
 
 ### Run it on your computer
 
@@ -106,7 +110,7 @@ The tests are run with Node.js 22 and 24.
 | Path | Contents |
 | --- | --- |
 | `index.html`, `*.css` | The page and its styling |
-| `js/` | App code: project model and geometry, 2D plan, panels and dialogs, workshop drawings (`draw-*.js`, `drawings.js`), wiring (`wiring*.js`) |
+| `js/` | App code: project model and geometry, 2D plan, panels and dialogs, workshop drawings (`draw-*.js`, `drawings.js`), wiring (`wiring*.js`), pipes and air-cond (`pipe*.js`) |
 | `js/3d/` | 3D building: house, furniture, materials, lights and camera |
 | `vendor/` | Third-party libraries |
 | `tests/` | Automated tests |

@@ -7,8 +7,12 @@ import { t as tr, addEN } from './i18n.js';
 import { PW, PH, MX, TB, SOFT, wrap, pen, tableSheets } from './draw-kit.js';
 import { planSheet } from './draw-plan.js';
 import { wallSheets } from './draw-wall.js';
+import { ceilingSheets } from './draw-ceiling.js';
+import { tileSheets } from './draw-tile.js';
+import { finishSheets } from './draw-finish.js';
 import { cabinetSheets } from './draw-cabinet.js';
 import { wiringSheets } from './wiring-sheets.js';
+import { pipeSheets } from './pipe-sheets.js';
 
 const FOOTER =
   'Semua ukuran dalam mm. Skala betul hanya jika dicetak pada A3, 100%. Sahkan ukuran di tapak sebelum memotong. Jangan ukur terus dari kertas.';
@@ -103,7 +107,8 @@ function titleBlock(p, date, sheet, no) {
 export function sheets(p, date = '', extra = []) {
   const plan = p.walls.length ? [planSheet(p)] : [],
     list = p.items.length ? scheduleSheets(p) : [];
-  const out = [...plan, ...wallSheets(p), ...cabinetSheets(p), ...list, ...wiringSheets(p), ...extra];
+  const surfaces = [...ceilingSheets(p), ...tileSheets(p), ...finishSheets(p)]; // hanya jika projek ada kemasan atau siling
+  const out = [...plan, ...wallSheets(p), ...surfaces, ...cabinetSheets(p), ...list, ...wiringSheets(p), ...pipeSheets(p), ...extra];
   out.forEach((q, i) => q.o.push(...titleBlock(p, date, q, `${i + 1} / ${out.length}`)));
   return out;
 }

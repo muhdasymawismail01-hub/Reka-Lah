@@ -8,11 +8,12 @@ import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from '.
 import { readCeil, readSkins, readTile } from './surfaces.js';
 import { newItem, snapItem } from './items.js';
 import { parseElec, onWallSplit } from './wiring.js';
+import { parsePipe, onPipeSplit } from './pipe.js';
 
 addEN({
   'Fail ini bukan fail projek.': 'This is not a project file.', 'Fail projek ini terlalu besar.': 'This project file is too large.',
 });
-onSplit(onWallSplit);
+onSplit((...split) => { onWallSplit(...split); onPipeSplit(...split); });
 const WALL_COLOR = '#f4f1ea', MAX_LIST = 2000;
 
 export function emptyProject(name = 'Projek baru') {
@@ -103,6 +104,8 @@ export function parseProject(text, report = {}) {
   report.lost = ['walls', 'openings', 'items'].reduce((n, k) => n + (o[k]?.length || 0) - p[k].length, 0);
   const elec = parseElec(o.elec, p);
   if (elec) p.elec = elec;
+  const pipe = parsePipe(o.pipe, p);
+  if (pipe) p.pipe = pipe;
   return p;
 }
 

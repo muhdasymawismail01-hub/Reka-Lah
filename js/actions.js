@@ -5,7 +5,8 @@ import { openSheet } from './dom.js';
 import { DOORS } from './doors.js';
 import { app, commit, selected, selectItems, setTool, roomAt } from './state.js';
 import { show } from './views.js';
-import { removePoint } from './wiring-host.js';
+import { wiring } from './wiring-host.js';
+import { pipes } from './pipe-host.js';
 
 const spiral = ([x, y]) => Array.from({ length: 90 }, (_, i) => {
   const a = i * 2.4, k = 190 * Math.sqrt(i);
@@ -34,6 +35,7 @@ export function addItem(type, at) {
   if (app.tool !== 'pilih') setTool('pilih');
   const { p } = app, room = (app.sel?.kind === 'room' && roomAt(app.sel.at)) || M.rooms(p)[0], it = M.newItem(p, type, 0, 0);
   Object.assign(it, M.snapItem(p, it, ...(at || freeSpot(it, room))));
+  if (defOf(type).z === 'top') it.z = Math.max(0, it.z + M.ceilingAt(p, [it.x, it.y]) - p.height); // di bawah siling yang diturunkan
   addSelected(it);
   openSheet(null);
 }
@@ -89,7 +91,8 @@ export function rotate() {
 export function remove() {
   const { p, sel } = app;
   if (!sel || sel.kind === 'room') return;
-  if (sel.kind === 'point') return removePoint();
+  if (sel.kind === 'point') return wiring.remove();
+  if (sel.kind === 'pipe') return pipes.remove();
   if (sel.kind === 'many') p.items = p.items.filter(i => !sel.ids.includes(i.id));
   if (sel.kind === 'item') p.items = p.items.filter(i => i.id !== sel.id);
   if (sel.kind === 'open') p.openings = p.openings.filter(o => o.id !== sel.id);

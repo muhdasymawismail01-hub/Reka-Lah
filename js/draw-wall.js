@@ -3,9 +3,10 @@ import { doorName, doorStyle, oneSided, swings } from './doors.js';
 import { rooms, openingsOnFace, faceItems, wallDir, corners, inside } from './model.js';
 import { defOf, nameOf } from './catalog.js';
 import { t as tr, addEN } from './i18n.js';
-import { INK, DIM, SOFT, DASH, HALF, tw, wrap, square, pick, levels, placeTag, pairSheets } from './draw-kit.js';
+import { INK, DIM, SOFT, DASH, HALF, MX, PW, freeSpot, tw, wrap, square, pick, levels, placeTag, pairSheets } from './draw-kit.js';
 import { stubs } from './draw-plan.js';
 import { hinge, drawCabinet } from './draw-cabinet.js';
+import { wallFinish, finishNote, gridNote, drawSkin, LOW } from './draw-finish.js';
 
 const KW = 62; // lebar satu lajur petunjuk
 addEN({
@@ -241,21 +242,39 @@ export function inWall({ x, y, len, ht }, half = 2.6) {
   ];
   return c => square(c, half).every(z => inside(z, R));
 }
+const outline = ({ x, y }, a, b, z0, z1) => [
+  [x(a), y(z1)],
+  [x(b), y(z1)],
+  [x(b), y(z0)],
+  [x(a), y(z0)],
+];
+// Aras siling yang turun, ditulis di tempat kosong di bawah garisnya; tingginya juga ada pada rantaian kiri.
+function ceilingLabel(P, C, low) {
+  const things = [...C.I, ...C.O].map(q => outline(C, q.a, q.b, q.z0, q.z1)),
+    text = tr('Siling kapur +{0}', low),
+    q = freeSpot(P, outline(C, 0, C.len, 0, low), tw(text, 2.4) + 2, 3.4, [C.x(C.len), C.y(low)], things);
+  if (q) P.note(q[0], q[1] + 0.9, text, 2.4, { a: 'middle', c: DIM });
+}
 function elevation(p, f, P, X0, Y0, W, H) {
-  const C = wallLayout(wallData(p, f), X0, Y0, W, H),
-    { x, y } = C,
+  const D = wallData(p, f),
+    fin = wallFinish(p, f),
+    { low } = fin,
+    note = fin.skin || low < p.height ? wrap(finishNote(p, f, fin), 2.8, PW - 2 * MX - 4) : [],
+    down = note.length * 3.7; // nota kemasan di bawah tajuk; lukisan dan petunjuk turun sebanyak ini
+  if (fin.skin && fin.top < p.height) D.vo.push(fin.top);
+  if (low < p.height) D.vo.push(low);
+  const C = wallLayout(D, X0, Y0 + down, W, H - down),
     used = [];
-  wallFrame(P, C);
+  const every = drawSkin(P, C, fin);
+  if (low < p.height) P.poly(outline(C, 0, C.len, low, p.height), 0.3, INK, LOW);
+  wallFrame(P, { ...C, Y0 }, gridNote(every));
+  note.forEach((t, i) => P.text(X0, Y0 + 8.2 + i * 3.7, t, 2.8));
   wallItems(P, C);
   wallDims(P, C);
+  if (low < p.height) ceilingLabel(P, C, low);
   for (const q of C.I) {
-    const shape = [
-      [x(q.a), y(q.z1)],
-      [x(q.b), y(q.z1)],
-      [x(q.b), y(q.z0)],
-      [x(q.a), y(q.z0)],
-    ];
-    placeTag(P, used, [x((q.a + q.b) / 2), y((q.z0 + q.z1) / 2)], shape, q.n, inWall(C));
+    const shape = outline(C, q.a, q.b, q.z0, q.z1);
+    placeTag(P, used, [C.x((q.a + q.b) / 2), C.y((q.z0 + q.z1) / 2)], shape, q.n, inWall(C));
   }
 }
 export const denseWall = D => keyCols(D.key, HALF - 12) > 2; // petunjuk terlalu panjang untuk separuh helaian

@@ -96,6 +96,7 @@ export function createView(host, hooks) {
       if (q.ao) q.ao.visible = !hide;
       if (hide) gone.add(q.w.id);
     }
+    for (const lid of house.lids) show(lid, rig.cam.position.y * 1000 < p.height);
     for (const [id, q] of items) show(q.g, !behind.get(id)?.some(w => gone.has(w)));
   }
 
@@ -155,7 +156,7 @@ export function createView(host, hooks) {
     renderInputs() {
       rig.look(); cull(); scene.updateMatrixWorld(); rig.cam.updateMatrixWorld();
       const lamps = lampsOf(p).map(i => ({ pos: lampPos(i), kind: i.type }));
-      return { scene, camera: rig.cam, renderer, windows: house.windows(p), lamps, night: p.light === 'malam' };
+      return { scene, camera: rig.cam, renderer, windows: house.windows(p), lamps, coves: house.coves(p), night: p.light === 'malam' };
     },
   };
 }

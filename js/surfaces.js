@@ -65,19 +65,30 @@ export function tileSpan(L, size, start = 'tengah') {
   for (; at < L - .5; at += step) { const a = Math.max(0, at), b = Math.min(L, at + size); if (b - a > .5) out.push([a, b]); }
   return out;
 }
+// Panel berjalur: jalur penuh di kedua-dua hujung, celah diselaraskan. Wainscoting: petak sama lebar. Kedua-duanya [[mula, tamat], …].
+export const SLIT = 12, BASE = 90, RAIL = 45, MARGIN = 65; // celah jalur; papan bawah, palang atas, jarak bingkai dari tepi petak
+export function slatSpan(L, w) {
+  const n = Math.max(1, Math.round((L + SLIT) / (w + SLIT))), step = n > 1 ? (L - w) / (n - 1) : 0;
+  return Array.from({ length: n }, (_, i) => [i * step, i * step + w]);
+}
+export function panelSpan(L, w) {
+  const n = Math.max(1, Math.round(L / w));
+  return Array.from({ length: n }, (_, i) => [i * L / n, (i + 1) * L / n]);
+}
+const slack = (w, t) => 2 * GROUT * (w + t); // kurang beberapa mm diserap oleh grout, bukan potongan
 const boxArea = ([a, b], [c, d]) => (b - a) * (d - c);
 const shared = ([a, b], [c, d]) => Math.max(0, Math.min(b, d) - Math.max(a, c));
 const order = n => Math.ceil(n * 1.1); // 10% lebih untuk pecah dan potongan
 // Jubin pada muka f: { skin, top, xs, ys, full, cut, order } atau null. xs dari kiri, ys dari lantai.
 export function wallTiles(p, f) {
   const skin = faceSkin(p, f); if (!skin || !SKINS[skin.k].tiled) return null;
-  const top = skinTop(skin, p.height), xs = tileSpan(f.len, skin.w, skin.start), ys = tileSpan(top, skin.t, 'kiri');
+  const top = skinTop(skin, ceilingOf(p, f.room).low), xs = tileSpan(f.len, skin.w, skin.start), ys = tileSpan(top, skin.t, 'kiri');
   const holes = openingsOnFace(p, f).map(({ o, s }) => [[s - o.w / 2, s + o.w / 2], [o.sill, o.sill + o.h]]), whole = skin.w * skin.t;
   let full = 0, cut = 0;
   for (const x of xs) for (const y of ys) {
     const left = boxArea(x, y) - holes.reduce((n, [hx, hy]) => n + shared(x, hx) * shared(y, hy), 0);
     if (left < 100) continue;
-    if (left > whole - 100) full++; else cut++;
+    if (left > whole - slack(skin.w, skin.t)) full++; else cut++;
   }
   return { skin, top, xs, ys, full, cut, order: order(full + cut) };
 }
@@ -106,7 +117,7 @@ export function floorTiles(r) {
   let full = 0, cut = 0;
   for (const x of xs) for (const y of ys) {
     const a = clipArea(Q, x, y);
-    if (a > whole - 100) full++; else if (a > 100) cut++;
+    if (a > whole - slack(tile.w, tile.t)) full++; else if (a > 100) cut++;
   }
   return { tile, o: along(along([0, 0], u, u0), v, v0), u, v, xs, ys, full, cut, order: order(full + cut) };
 }

@@ -7,7 +7,8 @@ import { app, commit, selected } from './state.js';
 import { DOORS, doorStyle, isDoor, oneSided } from './doors.js';
 import { len, area, unitName, UNITS, getUnit, fieldAttrs, readField, stepField } from './units.js';
 import { STYLES, styleOf } from './styles.js';
-import { wiringActive, drawWiringPanel } from './wiring-host.js';
+import { wiring } from './wiring-host.js';
+import { pipes } from './pipe-host.js';
 
 const setters = {};
 const COLOURS = WALLCOLORS.map(h => ({ id: h, hex: h, name: 'Cat ' + h }));
@@ -116,7 +117,7 @@ function skinFields(f) {
   if (!s) return title;
   const tiled = M.SKINS[s.k].tiled, W = { panel: 'Lebar jalur', wainscot: 'Lebar petak' }[s.k] || 'Lebar jubin';
   const fields = [
-    lengthField(`s-h${L}`, t('Tinggi (kosong = penuh)'), s.h || '', v => set('h', v === '' ? 0 : limit(v, 100, 6000, s.h))),
+    lengthField(`s-h${L}`, t('Tinggi'), s.h || '', v => set('h', v === '' ? 0 : limit(v, 100, 6000, s.h)), `placeholder="${t('Penuh')}"`),
     lengthField(`s-w${L}`, t(W), s.w, v => set('w', limit(v, 20, 3000, s.w))),
     tiled ? lengthField(`s-t${L}`, t('Tinggi jubin'), s.t, v => set('t', limit(v, 20, 3000, s.t))) : '',
   ];
@@ -247,7 +248,7 @@ const PANEL = { item: itemPanel, many: manyPanel, wall: wallPanel, open: opening
 const fields = () => [...$('props').querySelectorAll('button,input,select,textarea')];
 
 export function drawPanel() {
-  if (wiringActive()) return drawWiringPanel();
+  for (const q of [wiring, pipes]) if (q.active()) return q.drawPanel();
   const active = document.activeElement;
   if (held?.isConnected && active === held) return; // senarai atau pemilih warna sedang terbuka: jangan ganti di bawah jari
   const props = $('props'), index = fields().indexOf(active), top = props.scrollTop, target = selected();
@@ -272,7 +273,7 @@ function commitSoon() {
   waiting = false;
   setTimeout(commit);
 }
-const inWiring = target => !!target.closest?.('.wiring'); // panel wiring mengurus medannya sendiri
+const inWiring = target => !!target.closest?.('.wiring'); // panel wiring dan paip mengurus medannya sendiri
 function press(e) {
   const on = s => e.target.closest?.(s);
   pressing = !!on('button,input,select,textarea,label');

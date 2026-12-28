@@ -1,16 +1,16 @@
 // Pelan wiring: titik elektrik, laluan konduit, semakan dan jadual. Fail ini tulen (tiada DOM / three.js).
 // Laluan sentiasa mendatar pada SATU aras dekat siling, kemudian menegak ke titik – sesiapa boleh agak di mana paip sebelum menebuk.
 // Bukan di sini: saiz kabel, rating MCB, kiraan beban, pematuhan. Itu keputusan wireman berdaftar.
-import { uid, dist, inside, sub, dot, cross } from './geometry.js';
+import { uid, dist, inside, sub, dot } from './geometry.js';
 import { swings } from './doors.js';
-import { wallLen, wallDir, openingsOnFace } from './walls.js';
+import { wallDir, openingsOnFace } from './walls.js';
 import { rooms, allFaces } from './rooms.js';
 import { faceItems, wallGaps, corners } from './items.js';
 import { defOf } from './catalog.js';
 import { t, addEN } from './i18n.js';
-
-
-const same = (a, b) => Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1, clampN = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+import {
+  graph, pointPos, pointRoom, isFree, onFace, pointFaces, faceOf, clampN, fitPoint, splitPoints, snapFree, snapWall, placeOnFace, solveNet, emit, lengthOf, runsOnFace,
+} from './wall-net.js';
 
 /* ---------- jenis titik ---------- */
 // h: tinggi asal dari lantai ke tengah titik (boleh diubah, bukan peraturan) · w,hh: saiz plat · on: dinding atau siling
@@ -32,7 +32,7 @@ export const KINDS = {
 };
 export const COLORS = ['#c62828', '#1565c0', '#2e7d32', '#d96b00', '#6a1b9a', '#00838f', '#ad1457', '#5d4037', '#85841b', '#37474f', '#3f51b5', '#00695c'];
 export const ELAUN = 0.1; // tambahan pada anggaran panjang konduit: sisa potong dan selekoh. Nilai biasa, bukan standard.
-const DROP = 150, isCeil = q => KINDS[q.kind].on === 'siling';
+const DROP = 150, isCeil = isFree;
 export const plate = q => { const k = KINDS[q.kind]; return { w: q.gang > (q.kind === 'suis' ? 2 : 1) ? 146 : k.w, h: k.hh }; };
 export const label = q => KINDS[q.kind].code + (KINDS[q.kind].gangs ? q.gang : '');
 // Nama untuk paparan. Data simpan nama Melayu; terjemahan hanya di sini, jadi p.elec tak berubah bila bahasa ditukar.
@@ -97,7 +97,7 @@ export function parseElec(raw, p) {
 }
 // Panggil selepas model memecahkan dinding pada jarak s: titik selepas s berpindah ke dinding baru.
 export function onWallSplit(p, oldId, newId, s) {
-  for (const q of p.elec?.points || []) if (q.wall === oldId && q.pos > s) { q.wall = newId; q.pos = Math.round(q.pos - s); }
+  splitPoints(p.elec?.points || [], oldId, newId, s);
 }
 // Panggil selepas dinding, tinggi atau litar berubah. Titik kekal di dalam dinding; yang hilang dinding dibuang.
 export function cleanElec(p) {
@@ -109,229 +109,76 @@ export function cleanElec(p) {
     if (q.circuit && !cs.has(q.circuit)) q.circuit = '';
     if (q.ctl) { q.ctl = q.ctl.filter(i => lamps.has(i)); if (!q.ctl.length) delete q.ctl; }
     if (isCeil(q)) continue;
-    const h = G.of(q), s = plate(q), m = s.w / 2; // di sambungan segaris plat boleh merentas; di penjuru tidak
-    q.pos = Math.round(clampN(q.pos, h.lo + (h.softLo ? 0 : m), h.hi - (h.softHi ? 0 : m))); q.h = Math.round(clampN(q.h, s.h / 2, p.height - s.h / 2));
+    const s = plate(q); fitPoint(p, q, s.w, s.h);
   }
   return e;
 }
 
-/* ---------- graf muka dinding ---------- */
-// Setiap dinding ada dua muka. Muka disambung di penjuru dengan cara sama seperti rooms(), jadi laluan menyusur dinding bilik.
-let gm = {};
-function graph(p) {
-  const key = JSON.stringify([p.walls, p.rooms]); if (gm.key === key && gm.walls === p.walls) return gm.val; // undo memberi objek dinding baharu
-  const R = rooms(p), H = p.walls.flatMap(w => { const d = wallDir(w), L = wallLen(w); return [1, -1].map(side => ({ w, side, L, d, n: [-d[1] * side, d[0] * side], a: side > 0 ? w.a : w.b, b: side > 0 ? w.b : w.a, dir: [d[0] * side, d[1] * side] })); });
-  const ang = v => Math.atan2(v[1], v[0]), map = new Map(H.map(h => [h.w.id + '|' + h.side, h]));
-  for (const h of H) {
-    const back = ang([-h.dir[0], -h.dir[1]]); let turn = 9;
-    for (const c of H) if (same(c.a, h.b)) { let u = back - ang(c.dir); while (u <= 1e-6) u += 2 * Math.PI; if (u < turn) { turn = u; h.next = c; } }
-  }
-  for (const h of H) h.next.prev = h; for (const h of H) h.prev ||= H.find(c => c.w === h.w && c !== h);
-  // kedudukan penjuru (mm dari w.a) apabila garis dianjak sejauh inset dari muka
-  const cut = (h, q, inset, end) => {
-    const k = cross(h.dir, q.dir), c = end ? h.b : h.a, base = end === h.side > 0 ? h.L : 0; if (Math.abs(k) < .05) return base;
-    const o = g => [c[0] + g.n[0] * (g.w.t / 2 + inset), c[1] + g.n[1] * (g.w.t / 2 + inset)]; return base + cross(sub(o(q), o(h)), q.dir) / k * h.side;
-  };
-  for (const h of H) {
-    h.ends = inset => { const u = [cut(h, h.prev, inset, false), cut(h, h.next, inset, true)]; return h.side > 0 ? u : u.reverse(); };
-    [h.lo, h.hi] = h.ends(0); if (h.lo > h.hi) h.lo = h.hi = (h.lo + h.hi) / 2;
-    const soft = q => q.w !== h.w && Math.abs(cross(h.dir, q.dir)) < .05; [h.softLo, h.softHi] = h.side > 0 ? [soft(h.prev), soft(h.next)] : [soft(h.next), soft(h.prev)];
-    const m = at(h, (h.lo + h.hi) / 2, 25); h.room = R.find(r => inside(m, r.poly)) || null;
-  }
-  const val = { H, R, of: q => map.get(q.wall + '|' + q.side), key: k => map.get(k) }; gm = { key, walls: p.walls, val }; return val;
-}
-function at(h, pos, inset = 0) { const k = h.w.t / 2 + inset; return [h.w.a[0] + h.d[0] * pos + h.n[0] * k, h.w.a[1] + h.d[1] * pos + h.n[1] * k]; }
-
-export function pointPos(p, q) {
-  if (isCeil(q)) return { x: q.x, y: q.y, h: p.height, n: [0, 0], wall: null };
-  const h = graph(p).of(q); if (!h) return null; const [x, y] = at(h, q.pos); return { x, y, h: q.h, n: h.n, wall: h.w };
-}
-export function pointRoom(p, q) { const G = graph(p); return isCeil(q) ? G.R.find(r => inside([q.x, q.y], r.poly)) || null : G.of(q)?.room || null; }
+export { pointPos, pointRoom };
 // Tempat paling dekat dengan kursor: muka dinding, atau siling (sejajar dengan tengah bilik dan lampu lain).
 export function snapPoint(p, kind, x, y, ignore = '') {
-  const G = graph(p), r10 = v => Math.round(v / 10) * 10;
-  if (KINDS[kind].on === 'siling') {
-    const o = [r10(x), r10(y)], r = G.R.find(q => inside([x, y], q.inner)), S = [...(r ? [r.c] : []), ...(p.elec?.points || []).filter(q => isCeil(q) && q.id !== ignore).map(q => [q.x, q.y])];
-    [x, y].forEach((v, i) => { let near = 121; for (const s of S) if (Math.abs(s[i] - v) < near && dist(s, [x, y]) < 4000) { near = Math.abs(s[i] - v); o[i] = Math.round(s[i]); } });
-    return { x: o[0], y: o[1] };
-  }
-  let best = null;
-  for (const h of G.H) {
-    const q = sub([x, y], h.w.a), pos = clampN(dot(q, h.d), h.lo, h.hi), out = !h.room && G.R.length; // muka luar rumah hanya kalau kursor jelas di luar
-    const gap = dist(at(h, pos), [x, y]) + (dot(q, h.n) < 0 ? 60 : 0) + (out ? 150 : 0); if (!best || gap < best.gap) best = { h, pos, gap };
-  }
-  if (!best) return null; const { h } = best, m = KINDS[kind].w / 2;
-  return { wall: h.w.id, side: h.side, pos: Math.round(clampN(r10(best.pos), h.lo + m, h.hi - m)), h: Math.round(Math.min(KINDS[kind].h, p.height - KINDS[kind].hh / 2)) };
+  const k = KINDS[kind]; if (k.on !== 'siling') return snapWall(p, x, y, k);
+  return snapFree(p, x, y, (p.elec?.points || []).filter(q => isCeil(q) && q.id !== ignore));
 }
 
 /* ---------- laluan ---------- */
-const SIDE = 75; // jarak paip dari tepi bukaan apabila terpaksa turun di sebelah tingkap
-const spans = (p, w) => p.openings.filter(o => o.wall === w.id).map(o => ({ o, s0: o.pos - o.w / 2, s1: o.pos + o.w / 2, z0: o.sill, z1: o.sill + o.h }));
-// Cara paip turun ke titik: terus, di sebelah tingkap (low), atau tak boleh (stop) kerana titik berada dalam bukaan.
-function dropOf(p, h, q, Z) {
-  const O = spans(p, h.w), m = Math.min(q.h, Z), M = Math.max(q.h, Z), hit = u => O.find(o => u > o.s0 - 10 && u < o.s1 + 10 && o.z0 < M && o.z1 > m), b = hit(q.pos);
-  if (!b) return { pos: q.pos, to: q.h };
-  if (q.h < b.z0) { const c = [b.s0 - SIDE, b.s1 + SIDE].filter(u => u >= h.lo + 10 && u <= h.hi - 10 && !hit(u)).sort((u, v) => Math.abs(u - q.pos) - Math.abs(v - q.pos)); if (c.length) return { pos: c[0], to: q.h, low: q.pos }; }
-  return { pos: q.pos, to: Math.min(Z, b.z1), stop: true };
-}
-const OUT = 5, THRU = 400, JUMP = 600, SHARE = .9; // kos: elak luar rumah, elak tembus dinding, elak lompat bukaan, suka kongsi laluan litar lain
-let sm = {};
-function solve(p) {
-  const e = p.elec, key = JSON.stringify([p.walls, p.openings, p.height, p.rooms, e]); if (sm.key === key && sm.walls === p.walls) return sm.val;
-  const G = graph(p), Z = p.height - e.drop, N = [], W = p.walls, live = e.points.filter(q => !isCeil(q) && G.of(q) && (q.circuit || q.kind === 'db'));
-  // bukaan setinggi aras laluan (contoh pintu penuh ke siling): paip naik dan melintas atas siling
-  const tall = new Map(W.map(w => [w, spans(p, w).filter(o => o.z1 > Z - 20 && o.z0 < Z + 20).map(o => [o.s0 - SIDE, o.s1 + SIDE])])), inTall = (w, u) => tall.get(w).some(([a, b]) => u > a + 1 && u < b - 1);
-  const S = new Map(G.H.map(h => [h, new Map()]));
-  const st = (h, pos, end) => { pos = clampN(pos, h.lo, h.hi); const k = Math.round(pos), m = S.get(h); let n = m.get(k); if (!n) { n = { i: N.length, h, pos, adj: [] }; N.push(n); m.set(k, n); } if (end) n.end ||= end; return n; };
-  const link = (a, b, cost, x) => { const g = { a, b, cost, ...x, used: new Set() }; a.adj.push(g); b.adj.push(g); };
-  const clear = (a, b) => !W.some(w => { const r = sub(b, a), s = sub(w.b, w.a), k = cross(r, s); if (Math.abs(k) < 1e-6) return false; const u = cross(sub(w.a, a), s) / k, v = cross(sub(w.a, a), r) / k; return u > 0 && u < 1 && v >= 0 && v <= 1; });
-  const ray = (o, d, skip) => { let best = null; for (const h of G.H) { const k = dot(h.n, d); if (k > -.2 || h.w === skip) continue; const len = dot(sub(at(h, 0), o), h.n) / k, u = dot(sub([o[0] + d[0] * len, o[1] + d[1] * len], h.w.a), h.d); if (len > 1 && u >= h.lo && u <= h.hi && (!best || len < best.len)) best = { h, pos: u, len }; } return best; };
-  for (const h of G.H) { st(h, h.lo, 'lo'); st(h, h.hi, 'hi'); for (const [a, b] of tall.get(h.w)) { st(h, a); st(h, b); } }
-  const term = new Map(); for (const q of live) { const h = G.of(q), d = dropOf(p, h, q, Z); term.set(q.id, { q, d, n: st(h, d.pos) }); }
-  // titik siling: larian serenjang dari dinding yang nampak titik itu; kalau tiada, sinar ikut arah dinding terdekat
-  const C = e.points.filter(q => isCeil(q) && q.circuit), later = [];
-  for (const q of C) {
-    const c = [q.x, q.y], n = { i: N.length, c, own: q.circuit, adj: [] }, away = h => dist(at(h, clampN(dot(sub(c, h.w.a), h.d), h.lo, h.hi)), c); N.push(n); term.set(q.id, { q, n }); let F = [];
-    for (const h of G.H) { const r = sub(c, h.w.a), u = dot(r, h.d), k = dot(r, h.n) - h.w.t / 2; if (k > 0 && u > h.lo + 20 && u < h.hi - 20 && !inTall(h.w, u) && clear(c, at(h, u, 5))) F.push({ h, pos: u, len: k }); }
-    n.ax = G.H.reduce((b, h) => { const v = away(h); return v < b[0] ? [v, h.d] : b; }, [Infinity, [1, 0]])[1];
-    if (!F.length) F = [n.ax, [-n.ax[1], n.ax[0]]].flatMap(d => [ray(c, d), ray(c, [-d[0], -d[1]])]).filter(f => f && !inTall(f.h.w, f.pos));
-    for (const f of F) later.push([st(f.h, f.pos), n, f.len + e.drop]);
-  }
-  for (let i = 0; i < C.length; i++) for (let j = 0; j < i; j++) {
-    const a = term.get(C[i].id).n, b = term.get(C[j].id).n; if (a.own !== b.own || dist(a.c, b.c) > 8000) continue;
-    const u = dot(sub(b.c, a.c), a.ax), bend = [[a.c[0] + a.ax[0] * u, a.c[1] + a.ax[1] * u], [b.c[0] - a.ax[0] * u, b.c[1] - a.ax[1] * u]].find(m => clear(a.c, m) && clear(m, b.c));
-    if (bend) link(a, b, dist(a.c, bend) + dist(bend, b.c) + 1, { k: 'cc', bend });
-  }
-  // kumpulan dinding yang tak bersentuh (partition berdiri sendiri): sambung melalui siling
-  const grp = new Map(W.map(w => [w, w])), root = w => { while (grp.get(w) !== w) w = grp.get(w); return w; };
-  for (const h of G.H) grp.set(root(h.w), root(h.next.w));
-  if (new Set(W.map(root)).size > 1) for (const h of G.H) for (const [u, d] of [[(h.lo + h.hi) / 2, h.n], [h.lo, [-h.d[0], -h.d[1]]], [h.hi, h.d]]) { const f = ray(at(h, u), d, h.w); if (f && root(f.h.w) !== root(h.w) && !inTall(h.w, u) && !inTall(f.h.w, f.pos)) later.push([st(h, u), st(f.h, f.pos), f.len + 2 * e.drop + JUMP]); }
-  for (const [a, b, cost] of later) link(a, b, cost, { k: 'siling' });
-  // tembus dinding: di stesen sedia ada, atau dekat penjuru
-  for (const w of W) {
-    const a = G.key(w.id + '|1'), b = G.key(w.id + '|-1'), lo = Math.max(a.lo, b.lo), hi = Math.min(a.hi, b.hi); if (hi - lo < 1) continue;
-    const U = [...(hi - lo > 300 ? [lo + 150, hi - 150] : [(lo + hi) / 2]), ...[...S.get(a).values(), ...S.get(b).values()].filter(n => !n.end).map(n => n.pos)];
-    for (const u of new Set(U.map(Math.round))) if (u >= lo && u <= hi && !inTall(w, u)) link(st(a, u), st(b, u), w.t + THRU, { k: 'tembus' });
-  }
-  const sorted = h => [...S.get(h).values()].sort((a, b) => a.pos - b.pos);
-  for (const h of G.H) {
-    const L = sorted(h), M = sorted(h.next), E = L.at(h.side > 0 ? -1 : 0), B = M.at(h.next.side > 0 ? 0 : -1);
-    for (let i = 1; i < L.length; i++) { const jump = inTall(h.w, (L[i].pos + L[i - 1].pos) / 2); link(L[i - 1], L[i], (L[i].pos - L[i - 1].pos) * (!h.room && G.R.length ? OUT : 1) + (jump ? JUMP : 0), { k: 'dinding', h, jump }); }
-    link(E, B, dist(at(h, E.pos), at(h.next, B.pos)), { k: 'bucu' });
-    // simpang T: larian lurus menembusi hujung partition, tanpa membelok ke atas partition itu
-    for (const g of G.H) if (g !== h.next && g.w !== h.w && same(g.a, h.b) && dot(g.dir, h.dir) > .999 && g.w.t === h.w.t) { const O = sorted(g).at(g.side > 0 ? 0 : -1); if (dot(sub(at(g, O.pos), at(h, E.pos)), h.dir) > 1) link(E, O, dist(at(h, E.pos), at(g, O.pos)) + THRU, { k: 'tembus', t: 1 }); }
-  }
-  // setiap litar: pokok yang tumbuh dari DB, sentiasa ambil titik terdekat supaya titik berkongsi laluan utama
-  const db = e.points.find(q => q.kind === 'db' && G.of(q)), out = [];
-  for (const c of e.circuits) {
-    const T = e.points.filter(q => q.circuit === c.id && q.kind !== 'db' && term.has(q.id)); if (!T.length) continue;
-    const r = { c, T, G: new Set(), cut: [] }; out.push(r); if (!db) { r.cut = T.map(q => q.id); continue; }
-    const start = term.get(db.id).n, tree = new Set([start]), left = new Set(T.map(q => term.get(q.id).n)); left.delete(start);
-    while (left.size) {
-      const D = new Float64Array(N.length).fill(Infinity), from = [], done = new Uint8Array(N.length), Q = heap(); for (const n of tree) { D[n.i] = 0; Q.push(0, n); }
-      let hit = null;
-      for (let q; (q = Q.pop());) {
-        const n = q[1]; if (done[n.i]) continue; done[n.i] = 1; if (left.has(n)) { hit = n; break; }
-        for (const g of n.adj) { const m = g.a === n ? g.b : g.a; if (done[m.i] || (m.own && m.own !== c.id)) continue; const v = D[n.i] + g.cost * (g.used.size ? SHARE : 1); if (v < D[m.i] - 1e-6) { D[m.i] = v; from[m.i] = g; Q.push(v, m); } }
-      }
-      if (!hit) break;
-      for (let n = hit; !tree.has(n);) { const g = from[n.i]; tree.add(n); left.delete(n); r.G.add(g); n = g.a === n ? g.b : g.a; }
-    }
-    for (const g of r.G) g.used.add(c.id);
-    r.cut = T.filter(q => left.has(term.get(q.id).n)).map(q => q.id);
-  }
-  // lorong paparan: dua litar yang berkongsi mana-mana muka dinding tak guna lorong sama
-  out.forEach((r, i) => { r.faces = new Set([...r.G].filter(g => g.k === 'dinding').map(g => g.h)); const bad = new Set(out.slice(0, i).filter(q => [...r.faces].some(h => q.faces.has(h))).map(q => q.lane)); r.lane = 0; while (bad.has(r.lane)) r.lane++; });
-  const val = { out, term, db, Z, H: p.height }; sm = { key, walls: p.walls, val }; return val;
-}
-function heap() {
-  const h = [];
+// Setiap litar ialah satu larian yang berpunca dari DB pertama, pada aras yang sama.
+function netOf(p) {
+  const e = p.elec, G = graph(p), db = e.points.find(q => q.kind === 'db' && G.of(q));
   return {
-    push(k, v) { let i = h.push([k, v]) - 1; while (i) { const j = (i - 1) >> 1; if (h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } },
-    pop() { const top = h[0], l = h.pop(); if (h.length) { h[0] = l; for (let i = 0; ;) { let j = 2 * i + 1; if (j >= h.length) break; if (j + 1 < h.length && h[j + 1][0] < h[j][0]) j++; if (h[i][0] <= h[j][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } } return top; },
+    Z: p.height - e.drop, H: p.height, points: e.points.filter(q => q.circuit || q.kind === 'db').map(({ note, ctl, ...q }) => q),
+    runs: e.circuits.map(c => ({ id: c.id, roots: db ? [db.id] : [], ends: e.points.filter(q => q.circuit === c.id && q.kind !== 'db').map(q => q.id) })),
   };
 }
-// Tukar pokok litar kepada segmen 3D [x, y, tinggi]. inset dan rise hanya untuk paparan.
-function emit(V, r, inset, rise) {
-  const segs = [], Z = V.Z - rise, put = (a, b, kind, h, x) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > .5) segs.push({ a, b, wall: h?.w.id || null, side: h?.side || 0, kind, ...x }); };
-  const lim = new Map(), ends = h => { if (!lim.has(h)) lim.set(h, h.ends(inset)); return lim.get(h); };
-  const pos = n => { if (!inset) return n.pos; const a = ends(n.h); if (n.end) return a[n.end === 'lo' ? 0 : 1]; const b = ends(V.twin(n.h)); return clampN(n.pos, Math.max(a[0], b[0]), Math.min(a[1], b[1])); };
-  const P = (n, z) => [...at(n.h, pos(n), inset), z], F = (n, z) => [...at(n.h, n.pos, inset), z], up = new Map(), reach = (n, z) => { const u = up.get(n) || [Z, Z]; up.set(n, [Math.min(u[0], z), Math.max(u[1], z)]); };
-  const run = new Map(), along = (h, a, b) => run.set(h, [...(run.get(h) || []), [Math.min(a, b), Math.max(a, b)]]);
-  for (const g of r.G) {
-    if (g.k === 'dinding') { if (g.jump) { reach(g.a, V.H); reach(g.b, V.H); put(P(g.a, V.H), P(g.b, V.H), 'siling', g.h); } else along(g.h, pos(g.a), pos(g.b)); }
-    if (g.k === 'bucu') { const a = P(g.a, Z), b = P(g.b, Z), n = g.a.h.n, k = dot(sub(b, a), n), m = [a[0] + n[0] * k, a[1] + n[1] * k, Z]; put(a, m, 'mendatar', g.a.h); put(m, b, 'mendatar', g.a.h); } // tebal berbeza: langkah bersiku
-    if (g.k === 'tembus') { const u = pos(g.a), w = pos(g.b); put(P(g.a, Z), g.t ? P(g.b, Z) : [...at(g.b.h, u, inset), Z], 'tembus', g.a.h, { to: { wall: g.b.h.w.id, side: g.b.h.side } }); if (!g.t && Math.abs(u - w) > .5) along(g.b.h, u, w); }
-    if (g.k === 'cc') { const m = [...g.bend, V.H]; put([...g.a.c, V.H], m, 'siling'); put(m, [...g.b.c, V.H], 'siling'); }
-    if (g.k === 'siling') { // dinding ke lampu atau ke dinding lain: garis lurus antara kedudukan sebenar, disambung ke lorong paparan
-      const foot = n => { if (n.c) return [...n.c, V.H]; reach(n, V.H); put(P(n, V.H), F(n, V.H), 'siling', n.h); const o = [...at(n.h, n.pos), V.H]; put(F(n, V.H), o, 'siling', n.h); return o; }; put(foot(g.a), foot(g.b), 'siling');
-    }
-  }
-  for (const [h, L] of run) { L.sort((a, b) => a[0] - b[0]); let c = null; for (const q of [...L, null]) { if (c && q && q[0] <= c[1] + .5) { c[1] = Math.max(c[1], q[1]); continue; } if (c) put([...at(h, c[0], inset), Z], [...at(h, c[1], inset), Z], 'mendatar', h); c = q; } }
-  if (V.db && r.cut.length < r.T.length) for (const q of [V.db, ...r.T.filter(q => !r.cut.includes(q.id))]) {
-    const { n, d } = V.term.get(q.id); if (!d) continue; reach(n, d.to); if (d.low !== undefined) put(P(n, d.to), [...at(n.h, d.low, inset), d.to], 'mendatar', n.h, { low: true });
-  }
-  for (const [n, [a, b]] of up) { if (a < Z) put(P(n, Z), P(n, a), 'turun', n.h); if (b > Z) put(P(n, Z), P(n, b), 'turun', n.h); }
-  return segs;
-}
-const lenOf = segs => segs.reduce((s, q) => s + Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1], q.a[2] - q.b[2]), 0);
-// Laluan setiap litar. kind: 'mendatar' | 'turun' (menegak) | 'siling' | 'tembus' (menembusi dinding pada aras).
+// Laluan setiap litar; kind segmen diterangkan dalam emit().
 // gap > 0 (mm model) menganjak litar selari supaya semua nampak; length sentiasa ukuran sebenar. cut: id titik yang tak sampai ke DB.
 export function routes(p, { gap = 0, rise = 0 } = {}) {
-  if (!p.elec) return []; const V = solve(p), G = graph(p); V.twin = h => G.key(h.w.id + '|' + -h.side);
-  return V.out.map(r => { const real = emit(V, r, 0, 0); return { circuit: p.elec.circuits.find(c => c.id === r.c.id), lane: r.lane, points: r.T.map(q => q.id), cut: r.cut, segs: gap || rise ? emit(V, r, gap * (r.lane + 1), rise * r.lane) : real, length: Math.round(lenOf(real)) }; });
+  if (!p.elec) return []; const V = solveNet(p, netOf(p));
+  return V.out.map(r => { const real = emit(p, V, r); return { circuit: p.elec.circuits.find(c => c.id === r.id), lane: r.lane, points: r.T.map(q => q.id), cut: r.cut, segs: gap || rise ? emit(p, V, r, gap * (r.lane + 1), rise * r.lane) : real, length: Math.round(lengthOf(real)) }; });
 }
 
 /* ---------- muka dinding ---------- */
-const onFace = (f, h) => !!h && f.walls.includes(h.w.id) && dot(f.n, h.n) > .5;
-// Semua muka bilik, ditambah muka partition (atau dinding tanpa bilik) yang ada titik – supaya setiap titik ada pandangan dinding.
-export function elecFaces(p) {
-  const F = allFaces(p).slice(); if (!p.elec) return F; const G = graph(p), has = new Set(p.elec.points.filter(q => !isCeil(q)).map(q => q.wall + '|' + q.side)); let k = 0;
-  for (const h of G.H) if (has.has(h.w.id + '|' + h.side) && !F.some(f => onFace(f, h))) { const a = at(h, h.lo), b = at(h, h.hi), [s, q] = h.side > 0 ? [a, b] : [b, a]; F.push({ p: s, q, d: h.dir, n: h.n, walls: [h.w.id], len: Math.round(dist(s, q)), label: 'P' + ++k, room: h.room || { name: 'Luar bilik' }, extra: true }); }
-  return F;
-}
-export function pointFace(p, q, F = elecFaces(p)) {
-  if (isCeil(q)) return null; const h = graph(p).of(q), f = F.find(g => onFace(g, h)); return f ? { f, s: Math.round(dot(sub(at(h, q.pos), f.p), f.d)) } : null;
-}
+export const elecFaces = p => pointFaces(p, p.elec?.points || []);
+export const pointFace = (p, q, F = elecFaces(p)) => faceOf(p, q, F);
 // Titik dan konduit pada satu muka: s dari kiri, h dari lantai (sama seperti faceItems / openingsOnFace).
 // rise > 0 menganjak litar selari untuk paparan sahaja.
 export function elecOnFace(p, f, { rise = 0 } = {}) {
   if (!p.elec) return { points: [], conduits: [] };
-  const G = graph(p), col = new Map(p.elec.circuits.map(c => [c.id, c])), s = q => dot(sub(q, f.p), f.d), Z = p.height - p.elec.drop;
-  const points = p.elec.points.map((pt, i) => ({ pt, no: i + 1 })).filter(q => !isCeil(q.pt) && onFace(f, G.of(q.pt))).map(q => { const z = plate(q.pt); return { ...q, s: Math.round(s(at(G.of(q.pt), q.pt.pos))), h: q.pt.h, w: z.w, hh: z.h, label: label(q.pt), circuit: col.get(q.pt.circuit) || null }; }).sort((a, b) => a.s - b.s);
-  const C = routes(p).flatMap(r => r.segs.filter(q => q.wall && (onFace(f, G.key(q.wall + '|' + q.side)) || (q.to && onFace(f, G.of(q.to))))).map(q => ({ circuit: r.circuit, kind: q.kind, s0: s(q.a), h0: q.a[2], s1: s(q.b), h1: q.b[2], ...(q.low && { low: true }) })));
-  for (const q of C) if (q.kind === 'tembus') q.s0 = q.s1 = clampN(q.s0, 0, f.len); // satu tanda pada muka ini
-  const conduits = []; // gabung larian segaris yang terpecah di sambungan dinding
-  for (const q of C.map(q => q.s0 > q.s1 ? { ...q, s0: q.s1, s1: q.s0, h0: q.h1, h1: q.h0 } : q).sort((a, b) => a.s0 - b.s0)) { const m = q.kind === 'mendatar' && conduits.find(c => c.kind === q.kind && c.circuit === q.circuit && Math.abs(c.h0 - q.h0) < 1 && q.s0 <= c.s1 + 1); if (m) m.s1 = Math.max(m.s1, q.s1); else conduits.push(q); }
-  if (rise) {
-    const ids = p.elec.circuits.filter(c => conduits.some(q => q.circuit === c)), V = conduits.filter(q => q.kind === 'turun'), seen = new Set(), move = [], lvl = v => Math.abs(v - Z) < 1;
-    for (const v of V) { if (seen.has(v)) continue; const g = V.filter(q => !seen.has(q) && Math.abs(q.s0 - v.s0) < rise), cs = ids.filter(c => g.some(q => q.circuit === c)); for (const q of g) { seen.add(q); q.ds = (cs.indexOf(q.circuit) - (cs.length - 1) / 2) * rise; move.push([q.circuit, q.s0, q.ds]); } }
-    for (const q of conduits) {
-      const z = Z - ids.indexOf(q.circuit) * rise; if (lvl(q.h0)) q.h0 = z; if (lvl(q.h1)) q.h1 = z;
-      if (q.kind === 'turun') { q.s0 += q.ds; q.s1 = q.s0; delete q.ds; } else if (q.kind === 'mendatar') { const { s0, s1 } = q; for (const [c, u, ds] of move) if (c === q.circuit) { if (Math.abs(s0 - u) < 1) q.s0 = u + ds; if (Math.abs(s1 - u) < 1) q.s1 = u + ds; } }
-    }
-  }
-  return { points, conduits };
+  const G = graph(p), col = new Map(p.elec.circuits.map(c => [c.id, c])), Z = p.height - p.elec.drop, here = q => !isCeil(q.pt) && onFace(f, G.of(q.pt));
+  const points = p.elec.points.map((pt, i) => ({ pt, no: i + 1 })).filter(here).map(q => { const z = plate(q.pt); return { ...q, s: faceOf(p, q.pt, [f]).s, h: q.pt.h, w: z.w, hh: z.h, label: label(q.pt), circuit: col.get(q.pt.circuit) || null }; }).sort((a, b) => a.s - b.s);
+  const runs = routes(p).map(r => ({ circuit: r.circuit, segs: r.segs, Z })), order = p.elec.circuits.flatMap(c => runs.filter(r => r.circuit === c));
+  return { points, conduits: runsOnFace(p, f, runs, { rise, order }).map(({ run, ...q }) => ({ circuit: run.circuit, ...q })) };
 }
 
 /* ---------- peraturan kedudukan (dikongsi oleh checks dan autoPoints) ---------- */
 const WET = 300, SHOWER = 600, HIGH = 2000; // nilai berhati-hati, boleh diubah; bukan pengganti peraturan
-const HARD = it => (!!it.bays && it.type !== 'night') || ['bed', 'fridge', 'hob', 'sink'].includes(defOf(it.type).b), SCREW = ['tv', 'wallcab', 'art', 'mirror', 'hood'];
+export const HARD = it => (!!it.bays && it.type !== 'night') || ['bed', 'fridge', 'hob', 'sink'].includes(defOf(it.type).b), SCREW = ['tv', 'wallcab', 'art', 'mirror', 'hood'];
 const SERVE = { soket: ['tv', 'tvcab', 'fridge'], tv: ['tv', 'tvcab'], hood: ['hood'], dapur: ['hob'], pemanas: ['shower'], lampud: ['mirror'] };
 const isSoket = k => ['soket', 'soketk', 'tv'].includes(k), isSuis = k => k === 'suis' || k === 'suiswh', hung = it => SCREW.includes(it.type);
+// jenis bilik, muka luar rumah dan muka tempat barang bersandar; turut dipakai oleh cadangan paip
+export const inRoom = (it, r) => inside([it.x, it.y], r.inner);
+export const isWet = (p, r) => /bilik air|tandas|toilet|bath|mandi/i.test(r.name) || p.items.some(it => ['shower', 'toilet'].includes(it.type) && inRoom(it, r));
+export const isCooled = (p, r) => /tidur|bedroom|tamu|living/i.test(r.name) || p.items.some(it => defOf(it.type).b === 'bed' && inRoom(it, r));
+export const isOuter = (p, f) => !rooms(p).some(r => inside([(f.p[0] + f.q[0]) / 2 - f.n[0] * 400, (f.p[1] + f.q[1]) / 2 - f.n[1] * 400], r.poly));
+export const itemFace = (info, it) => [...info].flatMap(([f, X]) => X.I.filter(q => q.it === it).map(q => ({ f, ...q }))).sort((a, b) => b.front - a.front || Math.abs(a.k) - Math.abs(b.k))[0];
 const boxGap = (it, q) => { const C = corners(it); return inside(q, C) ? 0 : Math.min(...C.map((a, i) => { const d = sub(C[(i + 1) % 4], a), u = clampN(dot(sub(q, a), d) / (dot(d, d) || 1), 0, 1); return dist(q, [a[0] + d[0] * u, a[1] + d[1] * u]); })); };
-function faceInfo(p, f) {
+export function faceInfo(p, f) {
   const G = graph(p), O = openingsOnFace(p, f);
   // pintu yang berayun ke muka ini: daun terbuka menutup dinding di sebelah engsel. e = arah engsel dari tengah pintu
   const doors = O.filter(q => q.o.kind === 'door').map(({ o, s }) => { const w = p.walls.find(v => v.id === o.wall), e = (o.flip ? 1 : -1) * Math.sign(dot(wallDir(w), f.d)), h = s + e * o.w / 2; return { o, s, e, f, into: onFace(f, G.key(w.id + '|' + (o.swing ? -1 : 1))), leaf: swings(o) ? [Math.min(h, h + e * o.w), Math.max(h, h + e * o.w)] : [s, s] }; });
   return { f, O, I: faceItems(p, f), doors };
 }
+// Plat w × hh pada jarak s dan tinggi h: bertindih dengan bukaan, di bawah tingkap, atau bertindih dengan titik lain.
+export function clashes({ O }, { s, h, w, hh }, others) {
+  const a = s - w / 2, b = s + w / 2, lo = h - hh / 2, hi = h + hh / 2, out = [];
+  for (const { o, s: c } of O) if (b > c - o.w / 2 && a < c + o.w / 2) { if (hi > o.sill && lo < o.sill + o.h) out.push({ code: 'bukaan', o }); else if (hi <= o.sill && Math.abs(s - c) < o.w / 2 + 10) out.push({ code: 'bawah', o }); }
+  for (const r of others) if (b > r.s - r.w / 2 && a < r.s + r.w / 2 && hi > r.h - r.hh / 2 && lo < r.h + r.hh / 2) out.push({ code: 'tindih', r });
+  return out;
+}
 // Masalah untuk titik q pada jarak q.s. others: titik lain pada muka sama { s, h, w, hh, pt }.
 function faults(p, X, q, others) {
-  const { f, O, I, doors } = X, { w, h: hh } = plate(q), s = q.s, a = s - w / 2, b = s + w / 2, lo = q.h - hh / 2, hi = q.h + hh / 2, out = [], add = (code, x = {}) => out.push({ code, ...x });
+  const { f, I, doors } = X, { w, h: hh } = plate(q), s = q.s, a = s - w / 2, b = s + w / 2, lo = q.h - hh / 2, out = clashes(X, { s, h: q.h, w, hh }, others), add = (code, x = {}) => out.push({ code, ...x });
   const xy = [f.p[0] + f.d[0] * s, f.p[1] + f.d[1] * s], here = it => !!f.room.inner && inside([it.x, it.y], f.room.inner);
-  for (const { o, s: c } of O) if (b > c - o.w / 2 && a < c + o.w / 2) { if (hi > o.sill && lo < o.sill + o.h) add('bukaan', { o }); else if (hi <= o.sill && Math.abs(s - c) < o.w / 2 + 10) add('bawah', { o }); }
-  for (const r of others) if (b > r.s - r.w / 2 && a < r.s + r.w / 2 && hi > r.h - r.hh / 2 && lo < r.h + r.hh / 2) add('tindih', { r });
   for (const { it, s0, s1 } of I) if (s > s0 && s < s1 && q.h > it.z && q.h < it.z + it.h && defOf(it.type).b !== 'curtain' && !(SERVE[q.kind] || []).includes(it.type) && (q.kind === 'db' || HARD(it) || hung(it) || (isSuis(q.kind) && it.type !== 'shower'))) add('sorok', { it });
   if (isSoket(q.kind) || isSuis(q.kind)) for (const it of p.items) {
     if (['sink', 'basin'].includes(it.type) && here(it) && q.h > it.z + it.h - 300 && boxGap(it, xy) < WET - .5) add('basah', { it, m: WET });
@@ -343,6 +190,15 @@ function faults(p, X, q, others) {
 }
 
 /* ---------- semakan ---------- */
+// Paip di belakang barang yang diskru pada dinding: [{ it, text }], text = garis yang tak boleh ditebuk.
+export function drillRisks(X, lines) {
+  return X.I.filter(({ it }) => hung(it)).flatMap(({ it, s0, s1 }) => {
+    const top = it.z + it.h, hit = lines.filter(c => c.kind === 'turun' ? c.s0 > s0 - 20 && c.s0 < s1 + 20 && Math.min(c.h0, c.h1) < top - 1 && Math.max(c.h0, c.h1) > it.z + 1 : c.kind === 'mendatar' && c.s1 > s0 && c.s0 < s1 && c.h0 > it.z && c.h0 < top + 1);
+    const list = (k, v) => [...new Set(hit.filter(c => c.kind === k).map(c => Math.round(c[v])))], ss = list('turun', 's0'), hh = list('mendatar', 'h0');
+    const text = [ss.length && t('garis menegak {0} mm dari kiri', ss.join(', ')), hh.length && t('garis mendatar {0} mm dari lantai', hh.join(', '))].filter(Boolean).join(t(' dan '));
+    return hit.length ? [{ it, ss, text }] : [];
+  });
+}
 // Setiap amaran: { ids (titik), items (barang), level: 'ralat' | 'amaran' | 'nota', code, msg }. msg dalam bahasa semasa.
 export function checks(p) {
   const e = p.elec; if (!e || !e.points.length) return [];
@@ -366,13 +222,8 @@ export function checks(p) {
       if (z.code === 'dbair') add('amaran', 'dbair', id, t('DB berada dalam bilik yang ada shower. Pindahkan ke tempat kering.'));
       if (z.code === 'daun') add('amaran', 'daun', id, t('{0} akan terlindung di belakang daun pintu bila pintu dibuka ({1}).', n, where));
     } });
-    // paip di belakang benda yang akan diskru pada dinding
-    for (const { it, s0, s1 } of X.I) if (hung(it)) {
-      const top = it.z + it.h, hit = E.conduits.filter(c => c.kind === 'turun' ? c.s0 > s0 - 20 && c.s0 < s1 + 20 && Math.min(c.h0, c.h1) < top - 1 && Math.max(c.h0, c.h1) > it.z + 1 : c.kind === 'mendatar' && c.s1 > s0 && c.s0 < s1 && c.h0 > it.z && c.h0 < top + 1); if (!hit.length) continue;
-      const list = (k, v) => [...new Set(hit.filter(c => c.kind === k).map(c => Math.round(c[v])))], ss = list('turun', 's0'), hh = list('mendatar', 'h0');
-      const text = [ss.length && t('garis menegak {0} mm dari kiri', ss.join(', ')), hh.length && t('garis mendatar {0} mm dari lantai', hh.join(', '))].filter(Boolean).join(t(' dan '));
+    for (const { it, ss, text } of drillRisks(X, E.conduits))
       add('nota', 'gerudi', E.points.filter(q => ss.some(s => Math.abs(q.s - s) < 2)).map(q => q.pt.id), t('Ada paip di belakang {0} ({1}). Jangan gerudi pada {2}.', t(it.name), where, text), [it.id]);
-    }
   }
   const C = e.points.filter(isCeil);
   C.forEach((q, i) => { if (rooms(p).length && !pointRoom(p, q)) add('amaran', 'luar', [q.id], t('{0} berada di luar bilik.', nm(q))); for (const r of C.slice(i + 1)) if (dist([q.x, q.y], [r.x, r.y]) < (KINDS[q.kind].w + KINDS[r.kind].w) / 2) add('amaran', 'tindih', [q.id, r.id], t('{0} terlalu dekat dengan {1}.', nm(q), nm(r))); });
@@ -392,7 +243,7 @@ export function autoPoints(p) {
   const e = { drop: p.elec?.drop || DROP, circuits: [], points: [] }, tmp = { ...p, elec: e }, R = rooms(p), info = new Map(allFaces(p).map(f => [f, faceInfo(p, f)])), pts = new Map([...info.keys()].map(f => [f, []])), Z = p.height - e.drop;
   const cir = name => { let c = e.circuits.find(q => q.name === name); if (!c) e.circuits.push(c = { id: uid(), name, color: COLORS[0] }); return c.id; };
   const own = (name, room) => { const n = `${name} – ${room}`; let k = n, i = 2; while (e.circuits.some(c => c.name === k)) k = `${n} – ${i++}`; return cir(k); }; // litar khas untuk satu titik
-  const inRoom = (it, r) => inside([it.x, it.y], r.inner), wet = r => /bilik air|tandas|toilet|bath|mandi/i.test(r.name) || p.items.some(it => ['shower', 'toilet'].includes(it.type) && inRoom(it, r));
+  const wet = r => isWet(p, r);
   // cari tempat bebas terdekat dengan s; dir = arah dicuba dahulu; room = lebar kosong yang diperlukan (unit aircond)
   const put = (kind, f, s, x = {}) => {
     const X = info.get(f), P = pts.get(f), q = newPoint(kind, x, x.circuit || ''), { w, h: hh } = plate(q), half = (x.room || w) / 2; q.h = Math.round(Math.min(q.h, Z - 60));
@@ -404,13 +255,12 @@ export function autoPoints(p) {
       && !(['soketk', 'dapur'].includes(kind) && X.I.some(({ it, s0, s1 }) => it.type === 'hob' && u > s0 - 100 && u < s1 + 100))
       && !(strict && X.I.some(({ it, s0, s1 }) => hung(it) && u > s0 - 40 && u < s1 + 40 && it.z + it.h > q.h && it.z < Z));
     for (const strict of [true, false]) for (let d = 0; d <= (x.max ?? 2500); d += 50) for (const g of d ? [x.dir || 1, -(x.dir || 1)] : [1]) {
-      const u = Math.round(s + d * g); if (!ok(u, strict)) continue;
-      const xy = [f.p[0] + f.d[0] * u, f.p[1] + f.d[1] * u], v = p.walls.find(a => { if (!f.walls.includes(a.id)) return false; const m = dot(sub(xy, a.a), wallDir(a)); return m >= -.5 && m <= wallLen(a) + .5; }); if (!v) continue;
-      const dv = wallDir(v); Object.assign(q, { wall: v.id, side: dot([-dv[1], dv[0]], f.n) > 0 ? 1 : -1, pos: Math.round(dot(sub(xy, v.a), dv)) }); const h = graph(p).of(q); if (q.pos < h.lo + (h.softLo ? 0 : w / 2) || q.pos > h.hi - (h.softHi ? 0 : w / 2)) continue; /* hujung partition di sini */ e.points.push(q); P.push({ pt: q, s: u, h: q.h, w, hh }); return q;
+      const u = Math.round(s + d * g), v = ok(u, strict) && placeOnFace(p, f, u); if (!v) continue;
+      Object.assign(q, v); const h = graph(p).of(q); if (q.pos < h.lo + (h.softLo ? 0 : w / 2) || q.pos > h.hi - (h.softHi ? 0 : w / 2)) continue; /* hujung partition di sini */ e.points.push(q); P.push({ pt: q, s: u, h: q.h, w, hh }); return q;
     }
     return null;
   };
-  const faceFor = it => [...info].flatMap(([f, X]) => X.I.filter(q => q.it === it).map(q => ({ f, ...q }))).sort((a, b) => b.front - a.front || Math.abs(a.k) - Math.abs(b.k))[0];
+  const faceFor = it => itemFace(info, it);
   const LP = 'Lampu & kipas', SK = 'Soket', KD = 'Soket dapur', lamps = new Map();
   // 1. lampu: guna lampu dalam rekaan; kalau tiada, satu di tengah bilik
   for (const r of R) {
@@ -444,13 +294,13 @@ export function autoPoints(p) {
     if (b === 'hood') put('hood', f, mid, { h: top + 80, max: 400, circuit: cir(KD), note });
   }
   // 5. aircond (bilik tidur & ruang tamu; dinding luar dahulu) dan pemanas air  6. sekurang-kurangnya dua soket setiap bilik kering
-  const outer = f => !R.some(r => inside([(f.p[0] + f.q[0]) / 2 - f.n[0] * 400, (f.p[1] + f.q[1]) / 2 - f.n[1] * 400], r.poly)), long = r => [...r.faces].sort((a, b) => b.len - a.len), bedOn = f => info.get(f).I.some(q => defOf(q.it.type).b === 'bed' && q.front); // elak unit di atas kepala katil
+  const outer = f => isOuter(p, f), long = r => [...r.faces].sort((a, b) => b.len - a.len), bedOn = f => info.get(f).I.some(q => defOf(q.it.type).b === 'bed' && q.front); // elak unit di atas kepala katil
   for (const r of R) {
     if (wet(r)) {
       const sh = p.items.find(it => it.type === 'shower' && inRoom(it, r)), a = sh && faceFor(sh), f = a?.f || long(r).find(q => !openingsOnFace(p, q).length), q = f && put('pemanas', f, a ? (a.s0 + a.s1) / 2 : f.len / 2); if (!q) continue;
       q.circuit = own('Pemanas air', r.name); const z = doors.find(S => S.some(d => d.f.room === r))?.find(d => d.f.room !== r); if (z) beside('suiswh', z, { circuit: q.circuit, note: r.name }); continue;
     }
-    if (/tidur|bedroom|tamu|living/i.test(r.name) || p.items.some(it => defOf(it.type).b === 'bed' && inRoom(it, r))) for (const f of long(r).sort((a, b) => outer(b) - outer(a) || bedOn(a) - bedOn(b))) { const q = put('aircond', f, f.len / 2, { room: 900, max: f.len / 2 }); if (q) { q.circuit = own('Aircond', r.name); break; } }
+    if (isCooled(p, r)) for (const f of long(r).sort((a, b) => outer(b) - outer(a) || bedOn(a) - bedOn(b))) { const q = put('aircond', f, f.len / 2, { room: 900, max: f.len / 2 }); if (q) { q.circuit = own('Aircond', r.name); break; } }
     const n = f => pts.get(f).filter(q => isSoket(q.pt.kind)).length; let have = e.points.filter(q => (q.kind === 'soket' || q.kind === 'soketk') && pointRoom(p, q) === r).length;
     for (const f of long(r).sort((a, b) => n(a) - n(b))) if (have < 2 && put('soket', f, 400, { circuit: cir(SK) })) have++;
   }

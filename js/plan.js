@@ -19,13 +19,12 @@ const EMPTY = { x0: 0, x1: 6000, y0: 0, y1: 4500 }; // kawasan yang dipapar sebe
 // onTyped(teks) dipanggil apabila panjang yang ditaip atau laluan lukisan berubah.
 export function createPlan(host, onTyped) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), view = { x: -1000, y: -1000, s: 12 }, pointers = new Map();
-  const wires = document.createElementNS(svg.namespaceURI, 'g'); // milik lapisan wiring
   svg.tabIndex = 0;
   host.append(svg);
   let fitted = null, act = null, finger = false; // act = gerakan penunjuk yang sedang berlaku
   let from = null, path = null, cur = null, typed = ''; // lukisan dinding: titik terakhir, laluan, penunjuk, panjang ditaip
-  let layer = null; // lapisan wiring; semasa alat Wiring dipilih ia menerima penunjuk dahulu
-  const wiring = () => app.tool === 'wiring' ? layer : null;
+  const layers = new Map(); // alat → { g, get }: lapisan titik (wiring, paip); semasa alatnya dipilih ia menerima penunjuk dahulu
+  const layer = () => layers.get(app.tool)?.get();
   let marquee = null; // [penjuru, penjuru] kotak pilihan yang sedang diseret
   let rested = null, square = null, lastMove = 0, lastTap = { time: 0, x: 0, y: 0 };
 
@@ -55,18 +54,18 @@ export function createPlan(host, onTyped) {
     view.s = s;
     render();
   }
-  const ceilingPoints = p => (p.elec?.points || []).filter(q => !q.wall);
+  const freePoints = p => (p[app.tool === 'paip' ? 'pipe' : 'elec']?.points || []).filter(q => !q.wall);
   function render() {
     const { p, sel, tool } = app, w = host.clientWidth, h = host.clientHeight;
     if (!w) return;
     if (fitted !== p.id) { fitted = p.id; from = null; return fit(); }
     const bad = new Set(app.issues.flatMap(i => i.ids));
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${w * view.s} ${h * view.s}`);
-    svg.innerHTML = drawPlan({ p, sel, tool, bad, rooms: M.rooms(p), ...view, w, h, finger, from, cur, path, marquee, ceiling: wiring() ? ceilingPoints(p) : [] });
-    svg.classList.toggle('wiring-on', !!wiring());
-    if (wiring()) {
-      svg.append(wires);
-      layer.render();
+    svg.innerHTML = drawPlan({ p, sel, tool, bad, rooms: M.rooms(p), ...view, w, h, finger, from, cur, path, marquee, ceiling: layer() ? freePoints(p) : [] });
+    svg.classList.toggle('wiring-on', !!layer());
+    if (layer()) {
+      svg.append(layers.get(tool).g);
+      layer().render();
     }
     svg.dataset.tool = tool;
     svg.setAttribute('aria-label', t('Pelan lantai'));
@@ -176,12 +175,12 @@ export function createPlan(host, onTyped) {
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     svg.setPointerCapture(e.pointerId);
     if (pointers.size === 2) {
-      wiring()?.cancel();
+      layer()?.cancel();
       if (changes(act)) commit();
       act = pinchState();
     }
     if (pointers.size > 1) return;
-    if (wiring()?.down(e)) { act = null; return; }
+    if (layer()?.down(e)) { act = null; return; }
     const q = at(e);
     act = { ...pressed(e, q), q, x: e.clientX, y: e.clientY, moved: false };
   }
@@ -259,7 +258,7 @@ export function createPlan(host, onTyped) {
   function move(e) {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (act?.kind === 'pinch') return pinch();
-    if (wiring()?.move(e)) return;
+    if (layer()?.move(e)) return;
     const q = at(e);
     if (app.tool === 'dinding') trackCursor(e, q);
     if (!act) return;
@@ -283,7 +282,7 @@ export function createPlan(host, onTyped) {
       marquee = null;
       render();
     }
-    if (wiring()?.up(e)) return;
+    if (layer()?.up(e)) return;
     if (changes(a)) return commit();
     if (!a || a.moved || e.type === 'pointercancel') return;
     if (a.toggle) return toggleItem(a.toggle);
@@ -302,7 +301,7 @@ export function createPlan(host, onTyped) {
     e.preventDefault();
     if (app.tool === 'dinding') stop();
   });
-  svg.addEventListener('pointerleave', () => wiring()?.leave());
+  svg.addEventListener('pointerleave', () => layer()?.leave());
   svg.addEventListener('pointerleave', e => { // tetikus menuju ke kotak panjang: kekalkan arah terakhir yang ditunjuk
     if (e.pointerType !== 'mouse' || act || !from) return;
     cur = rested && M.dist(rested, from) > 100 ? rested : square || ahead(from, path);
@@ -347,6 +346,11 @@ export function createPlan(host, onTyped) {
   }).observe(host);
   return {
     render, fit, zoom, stop, line, clearTyped: () => type(''), toPlan, center, focus: () => svg.focus(), get drawing() { return !!from; },
-    wires, scale: () => 1 / view.s, setLayer(l) { layer = l; }, // scale: piksel bagi setiap mm
+    scale: () => 1 / view.s, // piksel bagi setiap mm
+    newLayer(tool, get) { // <g> untuk lapisan alat itu; get() memulangkan lapisan
+      const g = document.createElementNS(svg.namespaceURI, 'g');
+      layers.set(tool, { g, get });
+      return g;
+    },
   };
 }

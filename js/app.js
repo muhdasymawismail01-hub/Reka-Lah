@@ -18,7 +18,9 @@ import { endShow, showKey, goCameraId, drawTitles, initShow } from './present.js
 import { savePDF, savePhoto } from './save.js';
 import { openRender } from './render-ui.js';
 import { createGuide } from './guide.js';
-import { initWiring, resetWiring, wiringKey, drawXray, toggleXray } from './wiring-host.js';
+import { drawXray } from './point-host.js';
+import { wiring } from './wiring-host.js';
+import { pipes } from './pipe-host.js';
 
 const { app, commit, select, selected, setTool, undo, redo } = state;
 const guide = createGuide({ show });
@@ -50,7 +52,8 @@ app.selected = () => {
   drawQuick();
 };
 app.toolChanged = () => {
-  resetWiring();
+  wiring.reset();
+  pipes.reset();
   drawTools();
   drawHint();
   app.plan.render();
@@ -62,7 +65,7 @@ app.toolChanged = () => {
 const ACTIONS = {
   fit: () => app.plan.fit(), in: () => app.plan.zoom(.8), out: () => app.plan.zoom(1.25),
   orbit() { app.view3d.setMode('orbit'); app.view3d.frame(); }, jalan: () => app.view3d.setMode('jalan'),
-  light: toggleLight, cam: saveCamera, camEdit: cameraDialog, photo: savePhoto, render: openRender, xray: toggleXray, pdf: savePDF, exit: endShow,
+  light: toggleLight, cam: saveCamera, camEdit: cameraDialog, photo: savePhoto, render: openRender, xray: wiring.toggleXray, xrayPipe: pipes.toggleXray, pdf: savePDF, exit: endShow,
   many() { app.many = !app.many; drawTools(); drawHint(); },
   rot: rotate, dup: duplicate, del: remove, edit: () => openSheet('props'),
   flip: () => toggleOpening('flip'), swing: () => toggleOpening('swing'),
@@ -140,7 +143,7 @@ addEventListener('keydown', e => {
   if (isTyping()) return;
   const key = e.key.toLowerCase(), item = ['item', 'many'].includes(app.sel?.kind), walking = app.view === '3d' && app.view3d?.mode === 'jalan';
   if (e.ctrlKey || e.metaKey) return shortcut(e, key);
-  if (wiringKey(e)) return e.preventDefault();
+  if (wiring.key(e) || pipes.key(e)) return e.preventDefault();
   if (key === 'escape') return escape();
   if (app.view === 'lukisan') return;
   if (key === 'delete' || (key === 'backspace' && app.tool === 'pilih')) return remove();
@@ -204,7 +207,7 @@ function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai,
   const isNew = !app.p;
   app.p ||= M.sampleProject();
   app.plan = createPlan($('plan'), v => { showTyped(v); drawHint(); });
-  initWiring(() => { drawHint(); drawPanel(); });
+  for (const q of [wiring, pipes]) q.init(() => { drawHint(); drawPanel(); });
   $('load').remove();
   initPanel(); initDialogs(); initCatalogue(); initShow();
   state.openProject(app.p, isNew);

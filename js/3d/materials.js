@@ -1,6 +1,7 @@
 // Bahan dan tekstur prosedur. Semuanya dikongsi melalui memo(), jadi bilangan bahan kekal terhad.
 import * as THREE from 'three';
 import { finishOf } from '../catalog.js';
+import { GROUT } from '../surfaces.js';
 
 /* ---------- asas ---------- */
 let seed = 1;
@@ -17,9 +18,9 @@ export function shade(hex, k) { // k < 1 lebih gelap, k > 1 lebih cerah
   const c = new THREE.Color(hex), hsl = c.getHSL({});
   return '#' + c.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l * k))).getHexString();
 }
-export function canvas(n, draw) {
+export function canvas(n, draw, height = n) {
   const c = document.createElement('canvas');
-  c.width = c.height = n; draw(c.getContext('2d'), n);
+  c.width = n; c.height = height; draw(c.getContext('2d'), n);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -30,6 +31,8 @@ const fill = (g, n, color) => { g.fillStyle = color; g.fillRect(0, 0, n, n); };
 /* ---------- warna rata, kayu, kain, rotan ---------- */
 export const paint = (hex, roughness = .55, metalness = 0, more = {}) =>
   memo('p' + hex + roughness + metalness + JSON.stringify(more), () => standard({ color: hex, roughness, metalness, ...more }));
+export const wallPaint = (hex, r = .92) => memo('d' + hex + r, () =>
+  standard({ color: hex, roughness: r, envMapIntensity: .55, shadowSide: THREE.DoubleSide }));
 export const bothSides = m => memo('2' + m.uuid, () => { const q = m.clone(); q.side = THREE.DoubleSide; return q; });
 
 function grain(g, x, y, w, h, base, vertical) { // sekeping papan dengan urat kayu
@@ -122,48 +125,72 @@ function drawCarpet(g, n) {
     g.fillStyle = rand() > .5 ? '#cbc5bb' : '#a29b91'; g.globalAlpha = .5; g.fillRect(rand() * n, rand() * n, 2, 2);
   }
 }
-function drawClouds(g, n) { // tompok lembut yang bersambung di tepi jubin
+function drawClouds(g, w, h = w) { // tompok lembut yang bersambung di tepi tekstur
   for (let i = 0; i < 260; i++) {
-    const x = rand() * n, y = rand() * n, r = 30 + rand() * 120;
-    for (const cx of [x - n, x, x + n]) for (const cy of [y - n, y, y + n]) {
-      if (cx + r < 0 || cx - r > n || cy + r < 0 || cy - r > n) continue;
+    const x = rand() * w, y = rand() * h, r = 30 + rand() * 120;
+    for (const cx of [x - w, x, x + w]) for (const cy of [y - h, y, y + h]) {
+      if (cx + r < 0 || cx - r > w || cy + r < 0 || cy - r > h) continue;
       const q = g.createRadialGradient(cx, cy, 0, cx, cy, r);
       q.addColorStop(0, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(60,60,70,.045)'); q.addColorStop(1, 'rgba(120,120,120,0)');
-      fill(g, n, q);
+      g.fillStyle = q; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
     }
   }
 }
-function drawVeins(g, n) {
-  for (let i = 0; i < 16; i++) {
-    g.strokeStyle = i % 3 ? '#b9b6b2' : '#8f8c8a'; g.globalAlpha = .4; g.lineWidth = .6 + rand() * 2.2;
-    let x = rand() * n, y = rand() * n, a = .7 + rand() * .5;
-    g.beginPath(); g.moveTo(x, y);
-    for (let j = 0; j < 26; j++) { a += (rand() - .5) * .6; x += Math.cos(a) * 22; y += Math.sin(a) * 22; g.lineTo(x, y); }
-    g.stroke();
-  }
-}
-function drawGrout(g, n, color, tiles) {
-  g.globalAlpha = 1; g.fillStyle = color;
-  for (let i = 0; i < tiles; i++) { g.fillRect(0, i * n / tiles, n, 4); g.fillRect(i * n / tiles, 0, 4, n); }
-}
-const tiled = (base, grout, veins) => (g, n) => {
-  fill(g, n, base); drawClouds(g, n);
-  if (veins) drawVeins(g, n);
-  if (grout) drawGrout(g, n, grout, 2);
-};
 const FLOOR = { // size = lebar satu ulangan tekstur (meter)
   oak: { size: 2.4, rough: .5, px: 2048, draw: (g, n) => drawPlanks(g, n, '#bfa684') },
   walnut: { size: 2.4, rough: .5, px: 2048, draw: (g, n) => drawPlanks(g, n, '#7a5439') },
   karpet: { size: 1, rough: 1, px: 512, bump: 2, draw: drawCarpet },
-  jubinputih: { draw: tiled('#eceae5', '#cfccc5') },
-  jubinkelabu: { draw: tiled('#a9aaaa', '#8b8c8c') },
-  marmar: { draw: tiled('#efedea', '#dcd9d4', true) },
-  simen: { rough: .8, draw: tiled('#aba9a5') },
+  simen: { rough: .8, draw: (g, n) => { fill(g, n, '#aba9a5'); drawClouds(g, n); } },
 };
 export const floorMaterial = id => memo('f' + id, () => {
-  const { size = 1.2, rough = .22, px = 1024, bump = .6, draw } = FLOOR[id] || { draw: tiled('#dddddd', '#bbbbbb') };
+  const { size = 1.2, rough = .22, px = 1024, bump = .6, draw } = FLOOR[id];
   reseed(7);
   const map = canvas(px, draw);
   map.repeat.set(1 / size, 1 / size);
   return standard({ map, bumpMap: map, bumpScale: bump, roughness: rough, metalness: 0, envMapIntensity: .8 });
 });
+
+/* ---------- jubin lantai dan dinding ---------- */
+export const TILE_FLOOR = { jubinputih: { base: '#eceae5' }, jubinkelabu: { base: '#a9aaaa' }, marmar: { base: '#efedea', veins: true } };
+// Mula grid jubin: hujung kanan jubin pertama tidak pernah dipotong, melainkan jubin itu satu-satunya.
+export const gridStart = (spans, size) => spans[0][1] - size;
+const luma = hex => { const c = new THREE.Color(hex).convertLinearToSRGB(); return .3 * c.r + .59 * c.g + .11 * c.b; };
+function drawVeins(g, w, h, base) { // urat marmar satu jubin: garis condong yang lebar dan kabur, dengan teras halus
+  const ink = luma(base) > .4 ? '#6f6a66' : '#e8e2d8', way = .5 + rand() * .6;
+  for (let i = 0, n = 3 + w * h / 160000; i < n; i++) {
+    const path = new Path2D(), wide = i % 3 ? 3 + rand() * 4 : 16 + rand() * 26;
+    let x = (rand() * 1.8 - .8) * w, y = rand() * h * .6 - 60, a = way;
+    path.moveTo(x, y);
+    while (x < w && y < h) { a += (rand() - .5) * .9 - (a - way) * .3; x += Math.cos(a) * 22; y += Math.sin(a) * 22; path.lineTo(x, y); }
+    g.strokeStyle = ink; g.lineJoin = 'round';
+    for (const [k, alpha] of [[1, .05], [.6, .05], [.3, .07], [.07, .3]]) { g.lineWidth = Math.max(.8, wide * k); g.globalAlpha = alpha; g.stroke(path); }
+  }
+  g.globalAlpha = 1;
+}
+// Satu tekstur meliputi beberapa jubin yang sedikit berbeza. Paksi lukisan dalam mm, y ke atas, grout di kanan dan atas setiap jubin.
+const covers = step => step * Math.max(step > 1500 ? 1 : 2, Math.min(24, Math.ceil(1000 / step)));
+function drawTiles(g, { base, veins, w, t }, W, H) {
+  g.fillStyle = shade(base, luma(base) > .4 ? .7 : 2); g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W - 1; x += w + GROUT) for (let y = 0; y < H - 1; y += t + GROUT) {
+    g.save(); g.beginPath(); g.rect(x, y, w, t); g.clip();
+    g.fillStyle = shade(base, .975 + rand() * .04); g.fillRect(x, y, w, t); g.translate(x, y);
+    if (veins) drawVeins(g, w, t, base);
+    g.restore();
+  }
+  g.globalAlpha = .3; drawClouds(g, W, H);
+}
+const tiles = new Map(), wanted = new Set();
+export function tileMaterial(o) { // { material, size: [lebar, tinggi] satu ulangan dalam mm }
+  const key = JSON.stringify(o), size = [covers(o.w + GROUT), covers(o.t + GROUT)], [px, py] = size.map(v => v > 1400 ? 2048 : 1024);
+  wanted.add(key);
+  if (!tiles.has(key)) {
+    reseed(7);
+    const map = canvas(px, g => { g.setTransform(px / size[0], 0, 0, -py / size[1], 0, py); drawTiles(g, o, ...size); }, py);
+    tiles.set(key, standard({ map, roughness: .2, envMapIntensity: .8 }));
+  }
+  return { material: tiles.get(key), size };
+}
+export function dropTiles() { // buang jubin yang tidak diminta sejak panggilan lepas; saiz dan warna boleh ditaip bebas
+  for (const [key, m] of tiles) if (!wanted.has(key)) { m.map.dispose(); m.dispose(); tiles.delete(key); }
+  wanted.clear();
+}

@@ -19,7 +19,7 @@ addEN({
   'Ada': 'Yes', 'Bilik ini terlalu sempit untuk lebar tepi itu, jadi seluruh siling diturunkan.':
     'This room is too narrow for that border, so the whole ceiling is lowered.',
   'Kemasan dinding {0} ({1})': 'Finish of wall {0} ({1})', 'Cat sahaja': 'Paint only', 'Lebar jalur': 'Slat width', 'Lebar petak': 'Panel width',
-  'Tinggi (kosong = penuh)': 'Height (empty = full)', 'Lukis': 'Draw', 'Pilih banyak': 'Select several',
+  'Penuh': 'Full', 'Lukis': 'Draw', 'Pilih banyak': 'Select several',
   '{0} barang dipilih': '{0} items selected', 'Barang': 'Items',
   'Ketik setiap barang, atau seret kotak di tempat kosong.': 'Tap each item, or drag a box over empty space.',
   'Seret salah satu untuk mengalih semuanya. Ketik barang untuk tambah atau keluarkan daripada pilihan.':
@@ -64,5 +64,5 @@ addEN({
   'Projek ini belum disimpan. Tekan lagi untuk teruskan.': 'This project is not saved. Press again to continue.',
   'Projek dibuka, tetapi {0} bahagian dalam fail ini rosak dan tidak dapat dibaca. Semak sebelum guna.':
     'Project opened, but {0} parts of this file are damaged and could not be read. Check it before use.',
-  'Wiring': 'Wiring', 'X-ray wiring': 'X-ray wiring', 'Klik tempat untuk letak: {0}': 'Click where to place: {0}',
+  'Wiring': 'Wiring', 'X-ray wiring': 'X-ray wiring', 'Paip & aircond': 'Pipes & air-cond', 'X-ray paip': 'X-ray pipes', 'Klik tempat untuk letak: {0}': 'Click where to place: {0}',
 });

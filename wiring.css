@@ -1,4 +1,4 @@
-/* Wiring: lapisan pelan (.wr) dan panel (.wiring). Warna asas dan gaya medan datang dari style.css. */
+/* Wiring dan paip: lapisan pelan (.wr) dan panel (.wiring). Warna asas dan gaya medan datang dari style.css. */
 
 /* pelan: host letak kelas wiring-on pada <svg> semasa mod wiring */
 .wiring-on :is([data-item],[data-wall],[data-open],[data-room]){pointer-events:none}
@@ -9,6 +9,7 @@
 .wr-run{fill:none;stroke:var(--k);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
 .wr-ceil{stroke-dasharray:6 5;stroke-width:1.6px}
 .wr-drop{fill:var(--k)}.wr-thru{fill:var(--ring);stroke:var(--k);stroke-width:1.6px}
+.wr-fall{fill:var(--k);stroke:var(--ring);stroke-width:1px}
 .wr-pt{--k:var(--ink)}
 .wr-pt :is(rect,circle,line){fill:none;stroke:var(--k);stroke-width:1.7px}
 .wr-pt .wr-back *{fill:var(--ring);stroke:var(--ring);stroke-width:5px}
@@ -17,6 +18,8 @@
 .wr-tag.on{fill:var(--sel)}.wr-tip{font-size:14px;font-weight:700;fill:var(--sel)}
 
 /* panel */
+.wr-dot{width:20px;height:20px;margin:9px 3px 0;border-radius:50%;background:var(--k)}
+.wiring label+.g2{margin-top:10px}
 .wiring h4{font-size:13px;font-weight:500;color:var(--mute);margin:12px 0 6px}
 .wiring .wr-auto{width:100%}.wr-ask{background:var(--soft);border-radius:9px;padding:10px 12px}.wr-ask p{margin:0 0 10px}
 .wr-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
