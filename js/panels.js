@@ -38,11 +38,30 @@ export function typedName(v, old) {
   return !v || v === nameOf(old) ? old : v;
 }
 const woodGrain = hex => `repeating-linear-gradient(90deg,${hex} 0 5px,color-mix(in srgb,${hex},#000 16%) 5px 7px)`;
+// Gambar bahan ditulis sekali sebagai kelas CSS, kemudian diguna oleh semua butang.
+const drawn = new Set();
+export function picClass(id) {
+  const url = !drawn.has(id) && M.picOf(id);
+  if (url) {
+    drawn.add(id);
+    document.head.append(Object.assign(document.createElement('style'), { textContent: `.pic-${id}{background-image:url(${url})!important}` }));
+  }
+  return 'pic pic-' + id;
+}
+const swatch = (kind, value) => c => {
+  const name = esc(nameOf(c.name)), look = c.wood ? woodGrain(c.hex) : c.hex;
+  return `<button data-${kind}="${c.id}" class="${c.id === value ? 'on ' : ''}${M.matOf(c.id) ? picClass(c.id) : ''}" `
+    + `style="background:${look}" title="${name}" aria-label="${name}"></button>`;
+};
+// Bahan sendiri yang sesuai, dengan butang untuk menambah.
+function ownMats(kind, value) {
+  const { mats = [] } = app.p;
+  return `<h4>${t('Bahan sendiri')}</h4><div class="sw">${mats.map(swatch(kind, value)).join('')}`
+    + `<button class="btn" data-do="mats">${mats.length ? t('Urus bahan') : t('Tambah gambar bahan')}</button></div>`;
+}
 function swatches(kind, list, value) {
-  const one = c => `<button data-${kind}="${c.id}" class="${c.id === value ? 'on' : ''}" `
-    + `style="background:${c.wood ? woodGrain(c.hex) : c.hex}" title="${nameOf(c.name)}" aria-label="${nameOf(c.name)}"></button>`;
   const other = t('Warna lain');
-  return `<div class="sw">${list.map(one).join('')}`
+  return `<div class="sw">${list.map(swatch(kind, value)).join('')}`
     + `<input type="color" id="c-${kind}" value="${finishOf(value).hex}" title="${other}" aria-label="${other}"></div>`;
 }
 const choices = (key, list, isOn) =>
@@ -81,7 +100,7 @@ function roomPanel(r) {
   return `<h2>${esc(nameOf(r.name))}</h2>`
     + stack(textField('r-name', t('Nama bilik'), nameOf(r.name), v => M.setRoom(app.p, r, { name: typedName(v, r.name) })))
     + note(esc(t('Luas {0}. Dinding ({1}): {2}.', area(r.area, 2), unitName(), walls)))
-    + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor) + floorTileFields(r) + ceilingFields(r);
+    + h3(t('Lantai')) + choices('floor', FLOORS, f => f.id === r.floor) + ownMats('floor', r.floor) + floorTileFields(r) + ceilingFields(r);
 }
 function floorTileFields(r) {
   const g = M.floorTiles(r); if (!g) return '';
@@ -118,10 +137,10 @@ function skinFields(f) {
   const tiled = M.SKINS[s.k].tiled, W = { panel: 'Lebar jalur', wainscot: 'Lebar petak' }[s.k] || 'Lebar jubin';
   const fields = [
     lengthField(`s-h${L}`, t('Tinggi'), s.h || '', v => set('h', v === '' ? 0 : limit(v, 100, 6000, s.h)), `placeholder="${t('Penuh')}"`),
-    lengthField(`s-w${L}`, t(W), s.w, v => set('w', limit(v, 20, 3000, s.w))),
+    s.k === 'kertas' ? '' : lengthField(`s-w${L}`, t(W), s.w, v => set('w', limit(v, 20, 3000, s.w))),
     tiled ? lengthField(`s-t${L}`, t('Tinggi jubin'), s.t, v => set('t', limit(v, 20, 3000, s.t))) : '',
   ];
-  const colours = `<div data-face="${L}">${swatches('skc', FINISHES, s.color).replace('id="c-skc"', `id="c-skc" data-face-in="${L}"`)}</div>`;
+  const colours = `<div data-face="${L}">${swatches('skc', FINISHES, s.color).replace('id="c-skc"', `id="c-skc" data-face-in="${L}"`)}${ownMats('skc', s.color)}</div>`;
   const start = tiled ? '<p></p>' + choices('skstart', M.STARTS.map(q => ({ ...q, id: `${L}:${q.id}` })), q => q.id === `${L}:${s.start}`) : '';
   return title + '<p></p>' + grid(tiled ? 3 : 2, ...fields) + '<p></p>' + colours + start + (tiled ? tileCount(M.wallTiles(p, f)) : '');
 }
@@ -131,9 +150,15 @@ export function setSkinKind(v) {
   M.setSkin(app.p, faceBy(label), k ? M.readSkin({ k }) : null);
   commit();
 }
+export function setFloor(floor) {
+  const r = selected('room'), own = M.matOf(floor) || M.matOf(r.floor); // saiz jubin ikut bahan baru
+  M.setRoom(app.p, r, own ? { floor, tile: undefined } : { floor });
+  commit();
+}
 export function changeSkin(label, change) {
   const f = faceBy(label), s = M.faceSkin(app.p, f);
-  if (s) M.setSkin(app.p, f, { ...s, ...change });
+  const m = change.color && M.SKINS[s?.k]?.tiled && M.matOf(change.color); // jubin sendiri membawa saiznya
+  if (s) M.setSkin(app.p, f, { ...s, ...change, ...(m && { w: m.w, t: m.t }) });
   commit();
 }
 function wallPanel(w) {
@@ -232,7 +257,7 @@ function itemPanel(it) {
     size('w', t('Lebar')), size('h', t('Tinggi')), size('d', t('Dalam')),
     lengthField('i-z', t('Dari lantai'), it.z, v => { it.z = limit(v, 0, 6000, it.z); }),
     numberField('i-rot', t('Pusing °'), it.rot, v => { it.rot = (limit(v, -360, 720, it.rot) + 360) % 360; }, 'step="1"'),
-  ) + stylePicker(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + note(esc(nameOf(finishOf(it.color).name)))
+  ) + stylePicker(it) + h3(t('Kemasan')) + swatches('fin', FINISHES, it.color) + ownMats('fin', it.color) + note(esc(nameOf(finishOf(it.color).name)))
     + (it.bays ? cabinetEditor(it) : '') + gapFields(it) + h3(t('Untuk tukang'))
     + stack(textField('i-name', t('Nama pada lukisan'), nameOf(it.name), v => { it.name = typedName(v, it.name); }), noteField);
 }
@@ -240,7 +265,7 @@ function itemPanel(it) {
 function manyPanel(list) {
   const same = list.every(i => i.color === list[0].color) ? list[0].color : '#808080';
   return `<h2>${t('{0} barang dipilih', list.length)}</h2>` + note(t('Seret salah satu untuk mengalih semuanya. Ketik barang untuk tambah atau keluarkan daripada pilihan.'))
-    + h3(t('Kemasan')) + swatches('fin', FINISHES, same) + h3(t('Barang')) + `<ul>${list.map(i => `<li>${esc(nameOf(i.name))}</li>`).join('')}</ul>`;
+    + h3(t('Kemasan')) + swatches('fin', FINISHES, same) + ownMats('fin', same) + h3(t('Barang')) + `<ul>${list.map(i => `<li>${esc(nameOf(i.name))}</li>`).join('')}</ul>`;
 }
 
 /* ---------- lukis dan simpan ---------- */

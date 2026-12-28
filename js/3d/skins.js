@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import {
   BASE, ceilingOf, dot, MARGIN, openingsOnFace, panelSpan, RAIL, sideOf, SKINS, skinOf, skinTop, slatSpan, sub, tileSpan, wallDir,
 } from '../model.js';
-import { finishOf } from '../catalog.js';
-import { finish, gridStart, memo, tileMaterial } from './materials.js';
+import { finish, gridStart, memo, tileLook, tileMaterial } from './materials.js';
 import { mapUV } from './shapes.js';
 
-const DEPTH = { jubin: 6, marmar: 6, panel: 18, wainscot: 16 };
+const DEPTH = { jubin: 6, marmar: 6, panel: 18, wainscot: 16, kertas: 3 };
 const MOULD = [[MARGIN, 4], [MARGIN + 6, 14], [MARGIN + 16, 14], [MARGIN + 30, 7], [MARGIN + 34, 4]]; // [jarak ke dalam, tebal]
 const edgeSkin = e => skinOf(e.wall, sideOf(e.wall, e));
 export const skinDepth = e => DEPTH[edgeSkin(e)?.k] || 0;
+export const showsSkirting = e => skinDepth(e) <= DEPTH.kertas;
 
 /* ---------- jejaring ---------- */
 function mesher() {
@@ -63,10 +63,14 @@ function cut(rect, holes) {
 }
 
 /* ---------- empat kemasan ---------- */
-const coat = id => memo('k' + id, () => { const m = finish(id).clone(); m.vertexColors = true; return m; });
+const coat = id => { const base = finish(id); return memo('k' + base.uuid, () => { const m = base.clone(); m.vertexColors = true; return m; }); };
+function paper(m, skin, { x0, x1, top, wall }) {
+  m.slab([x0, x1, 0, top], wall, DEPTH.kertas);
+  return m.mesh(coat(skin.color));
+}
 function tiles(m, skin, { f, x0, x1, top, wall }) {
   m.slab([x0, x1, 0, top], wall, DEPTH[skin.k]);
-  const { material, size: [W, H] } = tileMaterial({ base: finishOf(skin.color).hex, veins: skin.k === 'marmar', w: skin.w, t: skin.t });
+  const { material, size: [W, H] } = tileMaterial({ ...tileLook(skin.color, skin.k === 'marmar'), w: skin.w, t: skin.t });
   const start = gridStart(tileSpan(f.len, skin.w, skin.start), skin.w);
   return m.mesh(material, (x, y) => [(x - start) / W, y / H]);
 }
@@ -94,7 +98,7 @@ export function buildSkin(p, r, e) {
   const { wall: w } = e, side = sideOf(w, e), skin = skinOf(w, side); if (!skin) return null;
   const f = r.faces.find(q => q.walls.includes(w.id) && sideOf(w, q) === side), at = q => dot(sub(q, f.p), f.d);
   const holes = openingsOnFace(p, f).map(({ o, s }) => [s - o.w / 2, s + o.w / 2, o.sill, o.sill + o.h]);
-  const top = skinTop(skin, ceilingOf(p, r).low), draw = SKINS[skin.k].tiled ? tiles : { panel: slats, wainscot }[skin.k];
+  const top = skinTop(skin, ceilingOf(p, r).low), draw = SKINS[skin.k].tiled ? tiles : { panel: slats, wainscot, kertas: paper }[skin.k];
   let x0 = at(e.p), x1 = at(e.q);
   const joints = []; // sambungan dengan dinding segaris sebelah: bertindih 1 mm, tanpa sisi hujung
   if (x0 > 1) { x0 -= 1; joints.push([x0 - 1, x0, 0, top]); }

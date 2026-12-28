@@ -2,6 +2,7 @@
 import { say } from './dom.js';
 import { t } from './i18n.js';
 import { nameOf } from './catalog.js';
+import { withPics } from './mats.js';
 import { app } from './state.js';
 import { toPDF } from './drawings.js';
 import { currentSheets } from './views.js';
@@ -55,4 +56,4 @@ async function makePDF() {
 async function makePhoto() {
   try { await saveFile(nameOf(app.p.name) + ' - 3D.png', await app.view3d.photo()); } catch (e) { say(e.message); }
 }
-export const saveProject = () => saveFile(nameOf(app.p.name) + '.json', JSON.stringify(app.p, null, 1), 'application/json');
+export const saveProject = () => saveFile(nameOf(app.p.name) + '.json', JSON.stringify(withPics(app.p), null, 1), 'application/json');

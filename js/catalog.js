@@ -1,6 +1,7 @@
 // Katalog perabot. Semua ukuran dalam mm. Tiada DOM atau three.js di sini.
 // Nama dalam BM ialah kunci dan disimpan dalam projek; terjemah semasa memapar sahaja (t atau nameOf).
 import { t, addEN } from './i18n.js';
+import { matOf } from './mats.js';
 
 export const FINISHES = [
   { id: 'putih', name: 'Putih', hex: '#f3f1ec' },
@@ -16,13 +17,14 @@ export const FINISHES = [
   { id: 'walnut', name: 'Kayu walnut', hex: '#6f4a32', wood: true },
   { id: 'jati', name: 'Kayu jati', hex: '#9a6236', wood: true },
 ];
-export const finishOf = c => FINISHES.find(f => f.id === c) || { id: c, name: 'Warna ' + c, hex: c };
+export const finishOf = c => FINISHES.find(f => f.id === c) || matOf(c) || { id: c, name: 'Warna ' + c, hex: c };
 
 export const FLOORS = [
   { id: 'oak', name: 'Kayu oak' }, { id: 'walnut', name: 'Kayu walnut' },
   { id: 'jubinputih', name: 'Jubin putih' }, { id: 'jubinkelabu', name: 'Jubin kelabu' },
   { id: 'marmar', name: 'Marmar' }, { id: 'simen', name: 'Simen' }, { id: 'karpet', name: 'Karpet' },
 ];
+export const floorOf = id => FLOORS.find(f => f.id === id) || matOf(id) || FLOORS[0];
 
 export const WALLCOLORS = ['#f4f1ea', '#ffffff', '#ddd6ca', '#c9cfc4', '#b9c6cf', '#d9b8a6', '#6f7c6d', '#3f4a5a', '#8a4b3c'];
 

@@ -1,12 +1,13 @@
 // Pandangan 3D: orbit (rumah anak patung) dan jalan (paras mata). 1 unit = 1 meter; isi rumah dalam mm di bawah root.
 import * as THREE from 'three';
-import { faceItems } from './model.js';
+import { faceItems, matOf } from './model.js';
 import { defOf } from './catalog.js';
 import { t as tr, addEN, onLang } from './i18n.js';
 import { buildItem } from './furniture.js';
 import { createHouse } from './3d/house.js';
 import { createLights, lampPos, lampsOf } from './3d/lights.js';
 import { createCamera } from './3d/camera.js';
+import { onPhoto } from './3d/materials.js';
 import { createPointer } from './3d/pointer.js';
 import { contactShadows, free, helper } from './3d/shadows.js';
 import { roomLight } from './3d/sky.js';
@@ -38,6 +39,7 @@ export function createView(host, hooks) {
   let behind = new Map(); // id barang → dinding di belakangnya
   const wake = () => { dirty = true; }, label = () => el.setAttribute('aria-label', tr('Pandangan 3D'));
 
+  onPhoto(wake);
   el.tabIndex = 0; label(); onLang(label);
   root.scale.setScalar(.001); root.add(house.group, stuff, boxes); scene.add(root); scene.environment = roomLight(renderer);
   const lights = createLights(scene, renderer), light = () => lights.apply(p, house, rig.mode === 'jalan');
@@ -46,7 +48,7 @@ export function createView(host, hooks) {
   /* ---------- barang ---------- */
   function drop(id) { const { g } = items.get(id); free(g); stuff.remove(g); items.delete(id); }
   function place(it) { // bina semula hanya apabila bentuk atau warna berubah
-    const { x, y, rot, name, note, ...shape } = it, key = JSON.stringify(shape);
+    const { x, y, rot, name, note, ...shape } = it, key = JSON.stringify([shape, matOf(it.color)]);
     if (items.has(it.id) && items.get(it.id).key !== key) drop(it.id);
     if (!items.has(it.id)) {
       const g = new THREE.Group(), body = buildItem(it, lights.bulb);

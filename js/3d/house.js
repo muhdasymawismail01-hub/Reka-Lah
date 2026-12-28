@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { ceilingOf, dot, floorTiles, rooms, sideOf, sub, wallDir, wallLen } from '../model.js';
 import { doorStyle, lets, oneSided } from '../doors.js';
 import { buildCeiling, coveLights, surface } from './ceiling.js';
-import { dropTiles, floorMaterial, gridStart, TILE_FLOOR, tileMaterial, wallPaint } from './materials.js';
+import { dropTiles, floorMaterial, gridStart, tileLook, tileMaterial, wallPaint } from './materials.js';
 import { aoStrips, free, helper, yardShadow } from './shadows.js';
 import { mapUV } from './shapes.js';
-import { buildSkin, skinDepth } from './skins.js';
+import { buildSkin, skinDepth, showsSkirting } from './skins.js';
 
 const TRIM = () => wallPaint('#f6f4ef', .5), STUB = () => wallPaint('#55504c'), HANDLE = () => wallPaint('#2a2a2c', .4);
 const glass = new THREE.MeshStandardMaterial({ color: '#d7e8ee', roughness: .05, transparent: true, opacity: .12, depthWrite: false });
@@ -145,7 +145,7 @@ function buildWall(p, w, R) {
     o.kind === 'window' ? windowPane(g, o, a, b, top, z0, z1) : FILL[doorStyle(o)](g, o, a, b, top, h);
   }
   for (const { r, e } of own) { const q = buildSkin(p, r, e); if (q) g.add(q); }
-  skirting(g, w, d, h, edges.filter(e => !skinDepth(e)), openings.filter(o => o.kind === 'door'));
+  skirting(g, w, d, h, edges.filter(showsSkirting), openings.filter(o => o.kind === 'door'));
   const cap = roof(new THREE.Mesh(new THREE.BoxGeometry(L + w.t + 100, 60, w.t + 100), unseen)); // tutup celah cahaya di atas dinding
   cap.position.set(L / 2, H + 31, 0); g.add(cap);
   return { w, g, stub, sides: edges.map(e => e.n), a: w.a, d };
@@ -154,7 +154,7 @@ function buildWall(p, w, R) {
 /* ---------- gelap lembut di sudut ---------- */
 const turnsIn = (a, b) => a.d[0] * b.d[1] - a.d[1] * b.d[0] > .1; // sudut dalam, bukan sudut keluar
 function edgeShade(p, r, i, floor, side) { // e.p → e.q ialah muka dalam dinding; H = siling di tepi dinding
-  const { edges } = r, e = edges[i], w = e.wall, H = ceilingOf(p, r).low, deep = skinDepth(e), foot = deep ? 0 : 80, L = Math.hypot(e.q[0] - e.p[0], e.q[1] - e.p[1]), W = Math.min(420, H / 3);
+  const { edges } = r, e = edges[i], w = e.wall, H = ceilingOf(p, r).low, deep = skinDepth(e), foot = showsSkirting(e) ? 80 : 0, L = Math.hypot(e.q[0] - e.p[0], e.q[1] - e.p[1]), W = Math.min(420, H / 3);
   if (L < 60) return;
   const n = [e.n[0], 0, e.n[1]], inward = n.map(q => q * W), along = l => [e.d[0] * l, 0, e.d[1] * l];
   const at = (s, y) => [0, 1, 2].map(k => k === 1 ? y : e.p[k / 2] + e.d[k / 2] * s + e.n[k / 2] * deep);
@@ -188,7 +188,7 @@ function cornerShade(p, R, walls, group) {
 /* ---------- lantai dan siling ---------- */
 function floorOf(r) {
   const g = floorTiles(r); if (!g) return surface(r.poly, floorMaterial(r.floor), 0, true);
-  const { w, t } = g.tile, { material, size } = tileMaterial({ ...TILE_FLOOR[r.floor], w, t }), q = surface(r.poly, material, 0, true);
+  const { w, t } = g.tile, { material, size } = tileMaterial({ ...tileLook(r.floor), w, t }), q = surface(r.poly, material, 0, true);
   const start = [gridStart(g.xs, w), gridStart(g.ys, t)];
   mapUV(q.geometry, (x, y) => [g.u, g.v].map((d, i) => (dot(sub([x * 1000, y * 1000], g.o), d) - start[i]) / size[i]));
   return q;
@@ -213,7 +213,7 @@ export function createHouse() {
     group, rooms: [], walls: [], lids: [], // lids: bahagian tegak siling, hanya dilukis apabila kamera di bawah siling
     update(p) { // bina semula hanya apabila dinding, bukaan atau bilik berubah
       const R = rooms(p), B = bounds(p), open = !R.length, spot = [Math.round(B.x), Math.round(B.z), Math.ceil(B.r)];
-      const now = JSON.stringify([p.walls, p.openings, p.rooms, p.height, p.wallColor, open && spot]);
+      const now = JSON.stringify([p.walls, p.openings, p.rooms, p.height, p.wallColor, p.mats, open && spot]);
       if (now === key) return;
       key = now; free(group); group.clear();
       house.rooms = R; house.walls = p.walls.map(w => buildWall(p, w, R));

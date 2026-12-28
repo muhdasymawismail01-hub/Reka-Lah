@@ -5,6 +5,7 @@ import { esc } from './dom.js';
 import { t } from './i18n.js';
 import { doorLines, isDoor, swings } from './doors.js';
 import { len, lenUnit, area } from './units.js';
+import { matOf } from './mats.js';
 import { defOf, symbol, finishOf, nameOf } from './catalog.js';
 
 const points = a => a.map(q => q.map(n => +n.toFixed(1)).join()).join(' ');
@@ -30,7 +31,8 @@ function grid(c) {
 }
 function room(c, r, i) {
   const on = c.sel?.kind === 'room' && M.inside(c.sel.at, r.poly);
-  return poly(r.inner, `class="room f-${r.floor}${on ? ' on' : ''}" data-room="${i}"`);
+  const own = matOf(r.floor), fill = own ? ` style="fill:${own.hex};fill-opacity:.55"` : '';
+  return poly(r.inner, `class="room f-${r.floor}${on ? ' on' : ''}" data-room="${i}"${fill}`);
 }
 
 /* ---------- barang ---------- */

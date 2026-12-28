@@ -4,13 +4,14 @@ import * as M from './model.js';
 import { $, isTyping, openSheet, presenting, toggleSheet } from './dom.js';
 import { nameOf } from './catalog.js';
 import { setLang, getLang, applyDOM } from './i18n.js';
+import { matsDialog } from './mats-ui.js';
 import { UNITS, getUnit, setUnit, unitName } from './units.js';
 import * as store from './store.js';
 import * as state from './state.js';
 import { createPlan } from './plan.js';
 import { drawTools, drawHint, redrawHint, drawQuick, drawCams, showTyped } from './bars.js';
 import { show, isView, drawSheets } from './views.js';
-import { changeSkin, drawPanel, initPanel, setCeil, setColour, setSkinKind } from './panels.js';
+import { changeSkin, drawPanel, initPanel, setCeil, setColour, setFloor, setSkinKind } from './panels.js';
 import { drawCatalogue, initCatalogue, wasDropped } from './catalogue-ui.js';
 import { addItem, duplicate, rotate, remove, setDoor, toggleOpening, toggleLight } from './actions.js';
 import { cameraDialog, helpDialog, saveCamera, initDialogs, redrawDialog } from './dialogs.js';
@@ -65,7 +66,7 @@ app.toolChanged = () => {
 const ACTIONS = {
   fit: () => app.plan.fit(), in: () => app.plan.zoom(.8), out: () => app.plan.zoom(1.25),
   orbit() { app.view3d.setMode('orbit'); app.view3d.frame(); }, jalan: () => app.view3d.setMode('jalan'),
-  light: toggleLight, cam: saveCamera, camEdit: cameraDialog, photo: savePhoto, render: openRender, xray: wiring.toggleXray, xrayPipe: pipes.toggleXray, pdf: savePDF, exit: endShow,
+  light: toggleLight, cam: saveCamera, camEdit: cameraDialog, mats: matsDialog, photo: savePhoto, render: openRender, xray: wiring.toggleXray, xrayPipe: pipes.toggleXray, pdf: savePDF, exit: endShow,
   many() { app.many = !app.many; drawTools(); drawHint(); },
   rot: rotate, dup: duplicate, del: remove, edit: () => openSheet('props'),
   flip: () => toggleOpening('flip'), swing: () => toggleOpening('swing'),
@@ -88,7 +89,7 @@ const CLICK = {
   fin: v => setColour('fin', v), wc: v => setColour('wc', v), wone: v => setColour('wone', v),
   door: setDoor,
   style(v) { selected('item').style = +v; commit(); },
-  floor(v) { M.setRoom(app.p, selected('room'), { floor: v }); commit(); },
+  floor: setFloor,
   tile(v) { const r = selected('room'); M.setRoom(app.p, r, { tile: { ...M.floorTiles(r).tile, start: v } }); commit(); },
   ceil(k) { setCeil(selected('room'), { k }); commit(); },
   cove(v) { setCeil(selected('room'), { cove: v === '1' }); commit(); },
@@ -203,6 +204,7 @@ function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai,
   applyDOM();
   setUnit(data?.unit || store.get('unit'));
   drawUnit();
+  M.picSource(store.readPic);
   app.p = lastProject(data?.p);
   const isNew = !app.p;
   app.p ||= M.sampleProject();
@@ -217,6 +219,6 @@ function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai,
   guide.startOnce();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ p: state.savedText(), view: app.view, lang: getLang(), unit: getUnit() }));
+hot?.snapshot?.(() => ({ p: JSON.stringify(M.withPics(app.p)), view: app.view, lang: getLang(), unit: getUnit() }));
 if (hot?.ready) hot.ready(start);
 else start(hot?.data);

@@ -21,13 +21,15 @@ export const canRedo = () => future.length > 0;
 
 export const isUnsaved = () => unsaved;
 function persist() {
-  unsaved = !store.writeProject(app.p.id, saved);
+  const pics = store.writePics((app.p.mats || []).map(m => m.id), M.picOf);
+  unsaved = !store.writeProject(app.p.id, saved) || !pics;
   document.body.classList.toggle('unsaved', unsaved);
   if (!unsaved || warned) return;
   warned = true;
   say(t('Simpanan automatik tak tersedia di sini. Simpan fail projek dari menu Projek.'), 6000);
 }
 export function commit() {
+  M.useMats(app.p.mats);
   cleanElec(app.p);
   cleanPipe(app.p);
   const now = JSON.stringify(app.p);
@@ -56,6 +58,7 @@ function travel(from, to) {
   to.push(saved);
   saved = from.pop();
   app.p = JSON.parse(saved);
+  M.useMats(app.p.mats);
   persist();
   app.plan.stop();
   app.refresh();
@@ -65,6 +68,7 @@ export const redo = () => travel(future, past);
 
 export function openProject(p, isNew) {
   if (app.p && saved) persist();
+  M.useMats(p.mats);
   Object.assign(app, { p, sel: null });
   past = []; future = [];
   saved = JSON.stringify(p);

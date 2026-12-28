@@ -6,6 +6,7 @@
 import { sub, dot, cross, along, area, inside, clamp } from './geometry.js';
 import { wallDir, wallById, openingsOnFace } from './walls.js';
 import { rooms } from './rooms.js';
+import { matOf } from './mats.js';
 import { addEN } from './i18n.js';
 
 export const GROUT = 3; // mm
@@ -13,24 +14,26 @@ export const SKINS = {
   jubin: { name: 'Jubin', tiled: true, color: 'putih', h: 0, w: 300, t: 600 },
   marmar: { name: 'Jubin marmar', tiled: true, color: 'putih', h: 0, w: 600, t: 1200 },
   panel: { name: 'Panel kayu berjalur', color: 'oak', h: 0, w: 40, t: 0 },
+  kertas: { name: 'Wallpaper', color: 'krim', h: 0, w: 530, t: 0 },
   wainscot: { name: 'Wainscoting', color: 'putih', h: 1000, w: 600, t: 0 },
 };
 export const STARTS = [{ id: 'tengah', name: 'Dari tengah' }, { id: 'kiri', name: 'Dari penjuru' }];
 export const CEILINGS = [{ id: 'rata', name: 'Siling biasa' }, { id: 'turun', name: 'Siling kapur rata' }, { id: 'kotak', name: 'Siling kapur keliling' }];
 const TILE = { w: 600, t: 600, start: 'tengah' }, CEIL = { k: 'rata', drop: 150, band: 500, cove: true };
-export const isTiledFloor = id => ['jubinputih', 'jubinkelabu', 'marmar'].includes(id);
+export const isTiledFloor = id => ['jubinputih', 'jubinkelabu', 'marmar'].includes(id) || matOf(id)?.k === 'jubin';
 
 /* ---------- baca fail ---------- */
 const num = (v, d, lo, hi) => Number.isFinite(+v) && v !== null && v !== '' ? Math.round(clamp(+v, lo, hi)) : d;
 const startOf = v => v === 'kiri' ? 'kiri' : 'tengah';
-export function readSkin(s) {
+// colour(v) memulangkan id kemasan yang sah bagi v, atau undefined.
+export function readSkin(s, colour = v => v) {
   if (!s || typeof s !== 'object' || !Object.hasOwn(SKINS, s.k)) return null;
-  const d = SKINS[s.k], color = typeof s.color === 'string' && /^(#[0-9a-f]{6}|[a-z]{2,12})$/i.test(s.color) ? s.color : d.color;
+  const d = SKINS[s.k], color = /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : colour(s.color) || d.color;
   return { k: s.k, color, h: num(s.h, d.h, 0, 6000), w: num(s.w, d.w, 20, 3000), t: num(s.t, d.t, d.tiled ? 20 : 0, 3000), start: startOf(s.start) };
 }
-export function readSkins(o) {
+export function readSkins(o, colour) {
   const out = {};
-  for (const side of ['1', '-1']) { const s = readSkin(o?.[side]); if (s) out[side] = s; }
+  for (const side of ['1', '-1']) { const s = readSkin(o?.[side], colour); if (s) out[side] = s; }
   return Object.keys(out).length ? out : null;
 }
 export const readTile = o => o && typeof o === 'object' ? { w: num(o.w, TILE.w, 50, 3000), t: num(o.t, TILE.t, 50, 3000), start: startOf(o.start) } : null;
@@ -110,7 +113,7 @@ function clipArea(P, [u0, u1], [v0, v1]) {
 // Titik dunia bagi (x, y) dalam grid = o + u·x + v·y. Grid selari dengan dinding pertama bilik.
 export function floorTiles(r) {
   if (!isTiledFloor(r.floor)) return null;
-  const tile = { ...TILE, ...r.tile }, u = r.faces[0].d, v = [-u[1], u[0]], P = r.inner.map(q => [dot(q, u), dot(q, v)]);
+  const m = matOf(r.floor), tile = { ...TILE, ...(m && { w: m.w, t: m.t }), ...r.tile }, u = r.faces[0].d, v = [-u[1], u[0]], P = r.inner.map(q => [dot(q, u), dot(q, v)]);
   const U = P.map(q => q[0]), V = P.map(q => q[1]), u0 = Math.min(...U), v0 = Math.min(...V);
   const xs = tileSpan(Math.max(...U) - u0, tile.w, tile.start), ys = tileSpan(Math.max(...V) - v0, tile.t, tile.start);
   const Q = P.map(([a, b]) => [a - u0, b - v0]), whole = tile.w * tile.t;
@@ -147,6 +150,6 @@ export function ceilingAt(p, q) {
 
 addEN({
   'Jubin': 'Tiles', 'Jubin marmar': 'Marble tiles', 'Panel kayu berjalur': 'Slatted wood panel', 'Wainscoting': 'Wainscoting',
-  'Dari tengah': 'From the centre', 'Dari penjuru': 'From the corner',
+  'Wallpaper': 'Wallpaper', 'Dari tengah': 'From the centre', 'Dari penjuru': 'From the corner',
   'Siling biasa': 'Plain ceiling', 'Siling kapur rata': 'Flat plaster ceiling', 'Siling kapur keliling': 'Plaster border ceiling',
 });

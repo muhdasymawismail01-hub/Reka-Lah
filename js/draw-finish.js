@@ -12,6 +12,7 @@ import {
   slatSpan,
   panelSpan,
   SKINS,
+  matOf,
   BASE,
   RAIL,
   MARGIN,
@@ -19,7 +20,7 @@ import {
   GROUT,
   CEILINGS,
 } from './model.js';
-import { FLOORS, finishOf, nameOf } from './catalog.js';
+import { finishOf, floorOf, nameOf } from './catalog.js';
 import { t as tr, addEN } from './i18n.js';
 import { INK, tableSheets } from './draw-kit.js';
 
@@ -78,7 +79,7 @@ export function drawSkin(P, C, { skin, tiles, parts, top, low }) {
   if (!skin) return 1;
   const { x, y, s, len } = C,
     level = v => P.line(x(0), y(v), x(len), y(v), 0.1, JOINT),
-    up = joints(tiles?.xs || parts, s),
+    up = joints(tiles?.xs || parts || [], s),
     across = joints(tiles?.ys || [], s);
   if (skin.k === 'wainscot') drawPanels(P, C, parts, top, level);
   else {
@@ -104,8 +105,9 @@ function skinText({ skin, parts }) {
   const size = {
     panel: () => tr('{0} jalur × {1} mm, celah {2} mm', parts.length, skin.w, parts[1] ? tenth(parts[1][0] - parts[0][1]) : 0),
     wainscot: () => tr('{0} petak × {1} mm', parts.length, tenth(parts[0][1])),
-  }[skin.k]?.();
-  return [tr(SKINS[skin.k].name), colour(skin.color), size || `${skin.w} × ${skin.t} mm`].join(' · ');
+    kertas: () => matOf(skin.color) && `${matOf(skin.color).w} × ${matOf(skin.color).t} mm`,
+  }[skin.k];
+  return [tr(SKINS[skin.k].name), colour(skin.color), size ? size() : `${skin.w} × ${skin.t} mm`].filter(Boolean).join(' · ');
 }
 const paintOf = (p, f) => nameOf('Cat ' + (wallById(p, f.walls[0]).color || p.wallColor));
 const heightText = ({ top, low }) => (top < low ? tr('tinggi {0} mm', top) : tr('sampai siling'));
@@ -137,7 +139,7 @@ function wallRows(p, f) {
   const first = [name, `${skinText(fin)} · ${heightText(fin)}`, m2(netArea(p, f, 0, top)), ...count(tiles)];
   return top < low ? [first, [tr('Dinding {0}, atas kemasan', f.label), paintOf(p, f), m2(netArea(p, f, top, low)), ...count()]] : [first];
 }
-export const floorName = r => nameOf(FLOORS.find(q => q.id === r.floor).name);
+export const floorName = r => nameOf(floorOf(r.floor).name);
 function roomRows(p, r) {
   const g = floorTiles(r),
     c = ceilingOf(p, r),

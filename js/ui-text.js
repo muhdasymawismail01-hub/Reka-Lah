@@ -2,6 +2,7 @@
 import { addEN } from './i18n.js';
 
 addEN({
+  'Bahan sendiri': 'My materials', 'Urus bahan': 'Manage materials', 'Tambah gambar bahan': 'Add material pictures',
  
   'Simpanan automatik tak tersedia di sini. Simpan fail projek dari menu Projek.': 'Autosave is not available here. Save a project file from the Project menu.',
   '3D perlukan WebGL. Cuba browser lain atau hidupkan "hardware acceleration".': '3D needs WebGL. Try another browser or turn on "hardware acceleration".',

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { finishOf } from '../catalog.js';
 import { GROUT } from '../surfaces.js';
+import { matOf, picOf } from '../mats.js';
 
 /* ---------- asas ---------- */
 let seed = 1;
@@ -27,6 +28,34 @@ export function canvas(n, draw, height = n) {
 }
 const standard = o => new THREE.MeshStandardMaterial(o);
 const fill = (g, n, color) => { g.fillStyle = color; g.fillRect(0, 0, n, n); };
+
+/* ---------- gambar bahan pengguna ---------- */
+const photos = new Map(); // id → gambar yang sudah siap, atau janji
+let repaint = () => {};
+export const onPhoto = f => { repaint = f; };
+// Lukis tekstur dengan gambar id sebaik sahaja gambar siap; sebelum itu warna puratanya kelihatan.
+function withPhoto(id, texture, draw) {
+  const paintIt = img => { draw(texture.image.getContext('2d'), img); texture.needsUpdate = true; };
+  const now = photos.get(id);
+  if (now instanceof Image) return paintIt(now);
+  if (!now) {
+    const url = picOf(id); if (!url) return;
+    const img = new Image();
+    img.src = url;
+    photos.set(id, img.decode().then(() => { photos.set(id, img); return img; }));
+  }
+  photos.get(id).then(img => { paintIt(img); repaint(); }).catch(() => {}); // gambar rosak: warna purata kekal
+}
+// Bahan rata yang berulang mengikut saiz sebenar. k < 1 lebih gelap.
+function photoMaterial(id, roughness, k = 1) {
+  const { hex, w, t } = matOf(id);
+  return memo(['b', id, w, t, roughness, k].join(), () => {
+    const map = canvas(1024, (g, n) => fill(g, n, hex));
+    map.repeat.set(1000 / w, 1000 / t);
+    withPhoto(id, map, (g, img) => g.drawImage(img, 0, 0, 1024, 1024));
+    return standard({ map, roughness, color: new THREE.Color(k, k, k), envMapIntensity: .8 });
+  });
+}
 
 /* ---------- warna rata, kayu, kain, rotan ---------- */
 export const paint = (hex, roughness = .55, metalness = 0, more = {}) =>
@@ -54,6 +83,7 @@ function grain(g, x, y, w, h, base, vertical) { // sekeping papan dengan urat ka
 const TONE = { oak: '#be9d75', jati: '#8f6644' }; // rona 3D yang lebih lembut daripada warna katalog
 export const isWood = id => !!finishOf(id).wood;
 export function finish(id, k = 1) { // kemasan: cat rata atau kayu
+  if (matOf(id)) return photoMaterial(id, .5, k);
   const { hex, wood } = finishOf(id);
   if (!wood) return paint(k === 1 ? hex : shade(hex, k), .5);
   return memo('w' + id + k, () => {
@@ -76,6 +106,7 @@ const weave = () => memo('weave', () => {
   return t;
 });
 export function fabric(id, k = 1) {
+  if (matOf(id)) return photoMaterial(id, .95, k);
   const color = shade(finishOf(id).hex, k);
   return memo('t' + color, () => standard({ color, roughness: .95, bumpMap: weave(), bumpScale: .9, envMapIntensity: .7 }));
 }
@@ -142,7 +173,7 @@ const FLOOR = { // size = lebar satu ulangan tekstur (meter)
   karpet: { size: 1, rough: 1, px: 512, bump: 2, draw: drawCarpet },
   simen: { rough: .8, draw: (g, n) => { fill(g, n, '#aba9a5'); drawClouds(g, n); } },
 };
-export const floorMaterial = id => memo('f' + id, () => {
+export const floorMaterial = id => matOf(id) ? photoMaterial(id, .55) : memo('f' + id, () => {
   const { size = 1.2, rough = .22, px = 1024, bump = .6, draw } = FLOOR[id];
   reseed(7);
   const map = canvas(px, draw);
@@ -169,14 +200,16 @@ function drawVeins(g, w, h, base) { // urat marmar satu jubin: garis condong yan
 }
 // Satu tekstur meliputi beberapa jubin yang sedikit berbeza. Paksi lukisan dalam mm, y ke atas, grout di kanan dan atas setiap jubin.
 const covers = step => step * Math.max(step > 1500 ? 1 : 2, Math.min(24, Math.ceil(1000 / step)));
-function drawTiles(g, { base, veins, w, t }, W, H) {
+function drawTiles(g, { base, veins, w, t }, W, H, img) {
   g.fillStyle = shade(base, luma(base) > .4 ? .7 : 2); g.fillRect(0, 0, W, H);
   for (let x = 0; x < W - 1; x += w + GROUT) for (let y = 0; y < H - 1; y += t + GROUT) {
     g.save(); g.beginPath(); g.rect(x, y, w, t); g.clip();
     g.fillStyle = shade(base, .975 + rand() * .04); g.fillRect(x, y, w, t); g.translate(x, y);
     if (veins) drawVeins(g, w, t, base);
+    if (img) { g.translate(0, t); g.scale(1, -1); g.drawImage(img, 0, 0, w, t); } // paksi lukisan menghala ke atas
     g.restore();
   }
+  if (img) return;
   g.globalAlpha = .3; drawClouds(g, W, H);
 }
 const tiles = new Map(), wanted = new Set();
@@ -184,12 +217,15 @@ export function tileMaterial(o) { // { material, size: [lebar, tinggi] satu ulan
   const key = JSON.stringify(o), size = [covers(o.w + GROUT), covers(o.t + GROUT)], [px, py] = size.map(v => v > 1400 ? 2048 : 1024);
   wanted.add(key);
   if (!tiles.has(key)) {
-    reseed(7);
-    const map = canvas(px, g => { g.setTransform(px / size[0], 0, 0, -py / size[1], 0, py); drawTiles(g, o, ...size); }, py);
+    const draw = (g, img) => { reseed(7); g.setTransform(px / size[0], 0, 0, -py / size[1], 0, py); g.globalAlpha = 1; drawTiles(g, o, ...size, img); };
+    const map = canvas(px, g => draw(g), py);
+    if (o.photo) withPhoto(o.photo, map, draw);
     tiles.set(key, standard({ map, roughness: .2, envMapIntensity: .8 }));
   }
   return { material: tiles.get(key), size };
 }
+// Rupa satu jubin bagi id kemasan atau lantai.
+export const tileLook = (id, veins) => matOf(id) ? { base: matOf(id).hex, photo: id } : TILE_FLOOR[id] || { base: finishOf(id).hex, veins };
 export function dropTiles() { // buang jubin yang tidak diminta sejak panggilan lepas; saiz dan warna boleh ditaip bebas
   for (const [key, m] of tiles) if (!wanted.has(key)) { m.map.dispose(); m.dispose(); tiles.delete(key); }
   wanted.clear();

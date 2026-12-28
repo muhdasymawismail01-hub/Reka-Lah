@@ -6,6 +6,7 @@ import { defOf, BAYS, FINISHES, FLOORS } from './catalog.js';
 import { allFaces } from './rooms.js';
 import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from './walls.js';
 import { readCeil, readSkins, readTile } from './surfaces.js';
+import { readMats } from './mats.js';
 import { newItem, snapItem } from './items.js';
 import { parseElec, onWallSplit } from './wiring.js';
 import { parsePipe, onPipeSplit } from './pipe.js';
@@ -47,12 +48,12 @@ const readBay = b => ({
   k: Object.hasOwn(BAYS, b.k) ? b.k : 'pintu', n: int(b.n, 1, 0, 12), m: int(b.m, 0, 0, 12), w: num(b.w, 0, 0, 6000),
 });
 
-function readItem(i, id) {
+function readItem(i, id, colour) {
   const def = defOf(i.type), it = {
     id: id(i.id), type: i.type, name: str(i.name, def.name, 80),
     x: num(i.x, 0), y: num(i.y, 0), rot: num(i.rot, 0), z: num(i.z, 0, 0, 6000),
     w: num(i.w, 500, 10, 12000), d: num(i.d, 500, 10, 12000), h: num(i.h, 500, 5, 6000),
-    color: hex(i.color, oneOf(FINISHES, i.color, 'putih')), note: str(i.note),
+    color: hex(i.color, colour(i.color) || 'putih'), note: str(i.note),
   };
   if (Number.isInteger(i.style) && i.style >= 0 && i.style < 20) it.style = i.style; // styleOf() menyemak had setiap jenis
   const bays = list(i.bays).slice(0, 20).map(readBay);
@@ -61,17 +62,17 @@ function readItem(i, id) {
   return it;
 }
 const optional = (key, value) => value && { [key]: value };
-const readWall = (w, id) => ({
+const readWall = (w, id, colour) => ({
   id: id(w.id), a: point(w.a), b: point(w.b), t: num(w.t, T, 50, 500), ...(hex(w.color) && { color: w.color }),
-  ...optional('skin', readSkins(w.skin)),
+  ...optional('skin', readSkins(w.skin, colour)),
 });
 const readOpening = (o, id) => ({
   id: id(o.id), wall: o.wall, kind: o.kind === 'door' ? 'door' : 'window', pos: num(o.pos, 0),
   w: num(o.w, 900, 200, 8000), h: num(o.h, 2100, 200, 6000), sill: num(o.sill, 0, 0, 5000), flip: !!o.flip, swing: !!o.swing,
   ...(o.kind === 'door' && oneOf(DOORS, o.style, null) && { style: o.style }),
 });
-const readRoom = r => ({
-  x: num(r.x, 0), y: num(r.y, 0), name: str(r.name, '', 60), floor: oneOf(FLOORS, r.floor, 'oak'),
+const readRoom = (r, ids) => ({
+  x: num(r.x, 0), y: num(r.y, 0), name: str(r.name, '', 60), floor: ids.get(r.floor) || oneOf(FLOORS, r.floor, 'oak'),
   ...optional('tile', readTile(r.tile)), ...optional('ceil', readCeil(r.ceil)),
 });
 const readCam = (c, id) => ({
@@ -95,10 +96,12 @@ export function parseProject(text, report = {}) {
     id: id(o.id), name: str(o.name, 'Projek'), client: str(o.client), height: num(o.height, 2700, 1800, 6000),
     wallColor: hex(o.wallColor, WALL_COLOR), light: o.light === 'malam' ? 'malam' : 'siang',
   });
-  p.walls = list(o.walls).map(w => readWall(w, id)).filter(w => wallLen(w) > 10);
+  const { mats, ids } = readMats(o.mats), colour = v => ids.get(v) || oneOf(FINISHES, v, undefined);
+  if (mats.length) p.mats = mats;
+  p.walls = list(o.walls).map(w => readWall(w, id, colour)).filter(w => wallLen(w) > 10);
   p.openings = list(o.openings).filter(q => wallById(p, q.wall)).map(q => readOpening(q, id));
-  p.items = list(o.items).filter(i => defOf(i.type)).map(i => readItem(i, id));
-  p.rooms = list(o.rooms).map(readRoom);
+  p.items = list(o.items).filter(i => defOf(i.type)).map(i => readItem(i, id, colour));
+  p.rooms = list(o.rooms).map(r => readRoom(r, ids));
   p.cams = list(o.cams).map(c => readCam(c, id));
   p.openings.forEach(q => clampOpening(p, q));
   report.lost = ['walls', 'openings', 'items'].reduce((n, k) => n + (o[k]?.length || 0) - p[k].length, 0);

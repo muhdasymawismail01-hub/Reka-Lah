@@ -11,17 +11,19 @@ import { getUnit, readField, stepField, unitName } from './units.js';
 import * as store from './store.js';
 import { helpHTML } from './guide.js';
 
-const MAX_FILE = 5e6; // bait
-let build = null; // pembina dialog yang sedang dibuka
+const MAX_FILE = 2e7; // bait
+let extra = {}, changed = () => {}, build = null; // pembina dialog yang sedang dibuka
 
 // Fokus pada tajuk, bukan medan pertama, supaya papan kekunci tablet tidak terbuka.
-const heading = text => `<h2 tabindex="-1" autofocus style="outline:0">${text}</h2>`;
-const btn = (attr, label, cls = 'btn') => `<button class="${cls}" ${attr}>${label}</button>`;
-const note = text => `<p class="note">${text}</p>`;
-const row = (...buttons) => `<div class="row">${buttons.join('')}</div>`;
+export const heading = text => `<h2 tabindex="-1" autofocus style="outline:0">${text}</h2>`;
+export const btn = (attr, label, cls = 'btn') => `<button class="${cls}" ${attr}>${label}</button>`;
+export const note = text => `<p class="note">${text}</p>`;
+export const row = (...buttons) => `<div class="row">${buttons.join('')}</div>`;
 
-function openDialog(builder) {
+export function openDialog(builder, clicks = {}, change = () => {}) { // tindakan butang dan medan milik dialog ini
   build = builder;
+  extra = clicks;
+  changed = change;
   $('dlg').innerHTML = build();
   if (!$('dlg').open) $('dlg').showModal();
 }
@@ -138,11 +140,13 @@ export function initDialogs() {
   $('projBtn').onclick = projectDialog;
   dlg.addEventListener('click', e => {
     if (e.target === dlg) return dlg.close(); // latar gelap
-    const data = e.target.closest('button')?.dataset, key = Object.keys(CLICK).find(k => k in (data || {}));
-    if (key && !holdBack(key, e.target.closest('button'))) CLICK[key](data[key], e.target.closest('button'));
+    const data = e.target.closest('button')?.dataset, all = { ...CLICK, ...extra }, key = Object.keys(all).find(k => k in (data || {}));
+    if (key && !holdBack(key, e.target.closest('button'))) all[key](data[key], e.target.closest('button'));
   });
   dlg.addEventListener('keydown', stepField);
-  dlg.addEventListener('change', ({ target }) => {
+  dlg.addEventListener('change', e => {
+    const { target } = e;
+    changed(e);
     if (target.dataset.cn) renameCamera(target);
     if (target.id === 'file') openFile(target);
   });
