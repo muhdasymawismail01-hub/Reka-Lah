@@ -14,6 +14,7 @@ import {
   snapPipe,
   systemsOf,
 } from './pipe.js';
+import { clashMarks } from './clash.js';
 import { t } from './i18n.js';
 
 function addPipe(p, kind, at) {
@@ -52,6 +53,7 @@ const PIPE = {
   shown: (q, hidden) => systemsOf(q).some(s => !hidden.has(s)),
   colour: (p, q) => SYSTEMS[q.kind === 'pemanas' ? 'panas' : PIPES[q.kind].sys].color,
   reveal: (q, hidden) => systemsOf(q).forEach(s => hidden.delete(s)),
+  marks: clashMarks,
   runs: (p, gap, hidden) =>
     pipeRoutes(p, { gap, systems: Object.keys(SYSTEMS).filter(s => !hidden.has(s)) }).map(r => ({
       color: SYSTEMS[r.system].color,

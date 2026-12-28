@@ -11,6 +11,7 @@ import {
   routes,
   pointFace,
   lampsOf,
+  elecOnFace,
   defaultElec,
   cleanElec,
 } from './wiring.js';
@@ -36,6 +37,8 @@ import {
   symbolIcon,
   tx,
 } from './point-panel.js';
+import { CORES, takeoff, takeoffText, wireNote } from './takeoff.js';
+import { clashChecks } from './clash.js';
 import { t, addEN } from './i18n.js';
 import { run as runLength } from './units.js';
 
@@ -73,6 +76,12 @@ function removeCircuit(p, id) {
   cleanElec(p);
 }
 
+const setText = (id, key, v, max) => p => {
+  const c = circuitOf(p, id);
+  c[key] = v.trim().slice(0, max);
+  if (!c[key]) delete c[key];
+};
+const CIRCUIT_FIELDS = ['cname', 'ccolor', 'mcb', 'cable', 'cores'];
 const FIELDS = {
   kind: (id, v) => p => setKindOf(p, id, v),
   h: (id, v) =>
@@ -99,6 +108,12 @@ const FIELDS = {
           circuitOf(p, id).name = v.trim();
         }
       : null,
+  mcb: (id, v) => setText(id, 'mcb', v, 20),
+  cable: (id, v) => setText(id, 'cable', v, 30),
+  cores: (id, v) =>
+    number(+v || '', (p, n) => {
+      circuitOf(p, id).cores = Math.min(9, Math.max(1, Math.round(n)));
+    }),
   ccolor: (id, v) => p => {
     circuitOf(p, id).color = v;
   },
@@ -141,6 +156,10 @@ function editorHTML(p, q) {
     ${lamps.length ? note(tx('Mengawal lampu no. {0}', lamps.join(', '))) : ''}`,
   );
 }
+// Apa yang wireman tentukan untuk jadual DB; app tidak mencadangkan nilai.
+const boardFields = c => `<div class="wr-db">
+  ${field('mcb', c.id, 'MCB', c.mcb || '', 'maxlength="20"')}${field('cable', c.id, t('Kabel'), c.cable || '', 'maxlength="30"')}
+  ${field('cores', c.id, t('Teras'), c.cores || CORES, 'inputmode="numeric" maxlength="1"')}</div>`;
 function circuitRow(p, c, length, off) {
   const name = circuitName(c),
     count = p.elec.points.filter(q => q.circuit === c.id && q.kind !== 'db').length;
@@ -150,7 +169,8 @@ function circuitRow(p, c, length, off) {
     <input type="color" ${bind('ccolor', c.id)} value="${esc(c.color)}" ${named(t('Warna {0}', name))}>
     <div><input ${bind('cname', c.id)} value="${esc(name)}" maxlength="60" title="${esc(name)}" ${named(t('Nama litar'))}>
       <small>${tx('{0} titik', count)}${run}</small></div>
-    ${eyeButton(c.id, name, off)}${button(`class="del" ${del}`, lineIcon('<path d="M5 5l10 10M15 5L5 15"/>'))}</li>`;
+    ${eyeButton(c.id, name, off)}${button(`class="del" ${del}`, lineIcon('<path d="M5 5l10 10M15 5L5 15"/>'))}
+    ${count ? boardFields(c) : ''}</li>`;
 }
 function circuitsHTML(p, hidden) {
   const length = new Map(routes(p).map(r => [r.circuit.id, r.length])),
@@ -160,6 +180,26 @@ function circuitsHTML(p, hidden) {
     `<h3>${tx('Litar ({0})', all.length)}</h3>${list('wr-circuits', rows)}` +
     (all.length < MAX_CIRCUITS ? doing('cadd', '+ Tambah litar') : '')
   );
+}
+
+function takeoffHTML(p) {
+  const T = takeoff(p),
+    row = (name, value) => `<li><span>${esc(name)}</span><b>${esc(value)}</b></li>`;
+  if (!T.items.length) return '';
+  const rows = [
+    ...T.items.map(q => row(q.name, q.n)),
+    row(t('Konduit'), '± ' + runLength(T.conduit)),
+    row(t('Wayar (semua teras)'), '± ' + runLength(T.wire)),
+  ];
+  return `<h3>${tx('Senarai barang wiring')}</h3>${list('wr-list', rows)}${note(esc(wireNote()))}${doing('copy', 'Salin senarai')}`;
+}
+async function copyList(p, say) {
+  try {
+    await navigator.clipboard.writeText(takeoffText(p, runLength));
+    say(t('Senarai disalin. Tampal dalam WhatsApp atau email.'));
+  } catch {
+    say(t('Browser ini tak benarkan salin. Senarai yang sama ada dalam Lukisan tukang.'));
+  }
 }
 
 /* ---------- panel ---------- */
@@ -179,10 +219,11 @@ const WIRING = {
   hint: () => t('Letak titik permulaan mengikut pintu dan perabot, kemudian ubah sendiri.'),
   auto: autoPoints,
   editor: editorHTML,
-  lists: circuitsHTML,
-  checks,
+  lists: (p, hidden) => circuitsHTML(p, hidden) + takeoffHTML(p),
+  checks: p => [...checks(p), ...clashChecks(p, elecOnFace)],
+  tools: { copy: copyList },
   fields: FIELDS,
-  find: (p, name, id) => (name === 'cname' || name === 'ccolor' ? circuitOf : pointOf)(p, id),
+  find: (p, name, id) => (CIRCUIT_FIELDS.includes(name) ? circuitOf : pointOf)(p, id),
   remove: removePoint,
   removeGroup: removeCircuit,
   actions: {
@@ -202,6 +243,10 @@ addEN({
     'Replace all current points and circuits (points: {0})? You can undo this.',
   'Letak titik permulaan mengikut pintu dan perabot, kemudian ubah sendiri.':
     'Places starting points based on doors and furniture. Adjust them afterwards.',
+  'Salin senarai': 'Copy list',
+  'Senarai disalin. Tampal dalam WhatsApp atau email.': 'List copied. Paste it into WhatsApp or email.',
+  'Browser ini tak benarkan salin. Senarai yang sama ada dalam Lukisan tukang.':
+    'This browser does not allow copying. The same list is in the contractor drawings.',
   Jenis: 'Type',
   'Bilangan gang': 'Gangs',
   'Mengawal lampu no. {0}': 'Controls light no. {0}',

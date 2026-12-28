@@ -20,6 +20,7 @@ Reka-Lah ialah app reka bentuk dalaman yang berjalan dalam browser. Lukis pelan 
 - Kemasan dinding (jubin, marmar, panel kayu, wainscoting), susunan jubin lantai, siling kapur dan lampu tersorok, dengan pelan siling, pelan jubin dan jadual kemasan.
 - Paip & aircond: titik air, buangan dan aircond, laluan, amaran, x-ray 3D, dan jadual untuk tukang.
 - Wiring: letak suis, soket dan lampu, laluan konduit ikut litar, amaran, dan jadual untuk wireman.
+- Senarai barang wiring dengan anggaran panjang konduit dan wayar, jadual DB untuk diisi wireman, dan semakan tempat konduit bertemu paip dalam dinding.
 - Mod **Bentang** skrin penuh untuk ditunjukkan kepada pelanggan.
 - Lukisan tukang A3: pelan lantai, pandangan dinding, butiran kabinet dan senarai barang, boleh disimpan sebagai PDF.
 - Antara muka Bahasa Melayu dan Inggeris, undur dan buat semula.
@@ -79,6 +80,7 @@ Reka-Lah is an interior design app that runs in the browser. Draw a floor plan i
 - Wall finishes (tiles, marble, wood slats, wainscoting), floor tile layout, plaster ceilings and cove light, with ceiling plan, tile plan and finish schedule.
 - Pipes & air-cond: water, waste and air-conditioner points, routes, warnings, 3D x-ray, and schedules for contractors.
 - Wiring: place switches, sockets and lights, conduit routes per circuit, warnings, and schedules for the wireman.
+- Wiring materials list with estimated conduit and wire lengths, a DB schedule the wireman fills in, and a check for places where conduit and pipes meet in a wall.
 - Full-screen **Present** mode for showing clients.
 - A3 workshop drawings: floor plan, wall elevations, cabinet details and item schedule, saved as PDF.
 - Malay and English interface, undo and redo.

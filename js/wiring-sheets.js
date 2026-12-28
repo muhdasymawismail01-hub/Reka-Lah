@@ -19,6 +19,7 @@ import {
 import { PW, PH, MX, TB, INK, DIM, SOFT, GHOST, wrap, pen, tableSheets, pairSheets } from './draw-kit.js';
 import { planLayout, planItems, planWalls } from './draw-plan.js';
 import { wallData, denseWall } from './draw-wall.js';
+import { takeoffSheets } from './takeoff-sheets.js';
 import { DASHED, RISK, drawSymbol, laneGap, planLayer, ring, wallLayer } from './draw-points.js';
 export { drawSymbol };
 
@@ -312,7 +313,7 @@ export function wiringSheets(p) {
     code = codes(p),
     extra = checkTable(checks(p), p.elec.points),
     title = extra.length ? tr('Litar dan semakan') : tr('Jadual litar');
-  const tables = [...pointTable(p, S, code), ...tableSheets(title, [circuitTable(p, S, code), ...extra])];
+  const tables = [...pointTable(p, S, code), ...takeoffSheets(p, code), ...tableSheets(title, [circuitTable(p, S, code), ...extra])];
   for (const q of tables) {
     const P = pen();
     footNote(P);

@@ -1,5 +1,6 @@
 // Panel paip & aircond: jenis titik, sistem, sunting titik dan amaran. Rangka panel ada dalam point-panel.js.
-import { PIPES, SYSTEMS, cleanPipe, pipeChecks, pipeFace, pipeName, pipeRoutes, planPipe, size, sysName, systemsOf } from './pipe.js';
+import { PIPES, SYSTEMS, cleanPipe, pipeChecks, pipeFace, pipeName, pipeOnFace, pipeRoutes, planPipe, size, sysName, systemsOf } from './pipe.js';
+import { clashChecks } from './clash.js';
 import { autoPipe } from './pipe-auto.js';
 import { removePipe } from './pipe-plan.js';
 import { moveFree, moveOnFace } from './wall-net.js';
@@ -154,7 +155,7 @@ const PIPE = {
   auto: autoPipe,
   editor: editorHTML,
   lists: listsHTML,
-  checks: pipeChecks,
+  checks: p => [...pipeChecks(p), ...clashChecks(p, pipeOnFace)],
   fields: FIELDS,
   find: (p, name, id) => (SETTINGS.includes(name) ? p.pipe : pointOf(p, id)),
   remove: removePipe,

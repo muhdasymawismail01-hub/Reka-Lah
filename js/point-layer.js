@@ -18,8 +18,9 @@
 //
 // Projek hanya diubah melalui commit(). Semasa menyeret, lapisan melukis salinan, jadi batal tidak meninggalkan kesan.
 //
-// spec menerangkan data: { key, kinds, once, wide, pos, face, snap, add, move, remove, symbol, label, shown, colour, reveal, runs, noWall }
+// spec menerangkan data: { key, kinds, once, wide, pos, face, snap, add, move, remove, symbol, label, shown, colour, reveal, runs, noWall, marks }
 //   key = medan projek (p.elec) · once = jenis yang diletak sekali sahaja · runs(p, gap, hidden) → [{ color, segs, cls, arrows }]
+//   marks(p) → [[x, y], …] tempat konduit dan paip bertembung
 import { clone } from './model.js';
 import { freeGaps } from './wall-net.js';
 import { t } from './i18n.js';
@@ -191,6 +192,7 @@ export function createPointLayer(
     svgGroup.innerHTML =
       runsSVG(spec, p, px, hidden) +
       S.map(s => symbolSVG(spec, s, u, spec.colour(p, s.q), s.q.id === sel, added(s.q.id))).join('') +
+      (draft ? [] : spec.marks(p)).map(([x, y]) => `<circle class="wr-clash" cx="${n1(x)}" cy="${n1(y)}" r="${n1(7 / px)}"/>`).join('') +
       placeTags(spec, S, px, sel)
         .map(g => textSVG(g.c, g.text, px, 'wr-tag' + (g.on ? ' on' : '')))
         .join('') +

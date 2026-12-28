@@ -74,7 +74,7 @@ export function createPointHost({ tool, key, sel, createLayer, createPanel, crea
           onKind();
         },
       });
-      panel = createPanel(box, { ...link, getKind: () => layer.kind, setKind: layer.setKind, onHidden: plan.render });
+      panel = createPanel(box, { ...link, say, getKind: () => layer.kind, setKind: layer.setKind, onHidden: plan.render });
     },
   };
 }

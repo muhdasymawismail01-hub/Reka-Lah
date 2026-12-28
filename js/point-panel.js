@@ -107,7 +107,7 @@ function warningsHTML(found, sel) {
 export function createPointPanel(
   spec,
   el,
-  { getProject, commit, select, getSelection, getKind, setKind, getHidden = () => new Set(), onHidden = () => {} },
+  { getProject, commit, select, getSelection, getKind, setKind, getHidden = () => new Set(), onHidden = () => {}, say = () => {} },
 ) {
   const pointOf = (p, id) => p[spec.key]?.points.find(q => q.id === id);
   let asking = false,
@@ -186,6 +186,7 @@ export function createPointPanel(
   };
   function clicked(d) {
     if (d.wDo !== 'ask') asking = false;
+    if (spec.tools?.[d.wDo]) return spec.tools[d.wDo](getProject(), say); // tidak mengubah projek
     if (d.wDo) return (ACTIONS[d.wDo] || (() => commit(spec.actions[d.wDo])))();
     if (d.wKind) return setKind(getKind() === d.wKind ? null : d.wKind);
     if (d.wEye) {

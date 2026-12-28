@@ -9,6 +9,7 @@
 .wr-run{fill:none;stroke:var(--k);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
 .wr-ceil{stroke-dasharray:6 5;stroke-width:1.6px}
 .wr-drop{fill:var(--k)}.wr-thru{fill:var(--ring);stroke:var(--k);stroke-width:1.6px}
+.wr-clash{fill:none;stroke:var(--bad);stroke-width:2.2px}
 .wr-fall{fill:var(--k);stroke:var(--ring);stroke-width:1px}
 .wr-pt{--k:var(--ink)}
 .wr-pt :is(rect,circle,line){fill:none;stroke:var(--k);stroke-width:1.7px}
@@ -35,6 +36,10 @@
   align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
 .wr-circuits small{display:block;color:var(--mute);font-size:12.5px;padding:2px 0 0 1px;margin-right:-10px}
 .wr-circuits button{padding:0 8px;min-height:38px}
+.wr-db{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.3fr 58px;gap:7px;padding:2px 0 5px}
+.wr-db label{margin:0;font-size:12px;color:var(--mute)}
+.wr-list{list-style:none;margin:0 0 8px;padding:0;font-size:14px}
+.wr-list li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}.wr-list b{font-weight:600;white-space:nowrap}
 .wr-circuits input[type=color]{width:26px;height:26px;margin:6px 0 0;padding:0;border:0;background:none;cursor:pointer}
 .wr-circuits input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .wr-circuits input[type=color]::-webkit-color-swatch{border:1px solid light-dark(#0003,#fff6);border-radius:50%}

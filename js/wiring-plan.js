@@ -14,6 +14,7 @@ import {
   cleanElec,
   label,
 } from './wiring.js';
+import { clashMarks } from './clash.js';
 import { t, addEN } from './i18n.js';
 export { freeGaps as ceilingGaps } from './wall-net.js';
 
@@ -97,6 +98,7 @@ const WIRING = {
   shown: (q, hidden) => !hidden.has(q.circuit),
   colour: (p, q) => p.elec.circuits.find(c => c.id === q.circuit)?.color,
   reveal: (q, hidden) => hidden.delete(q.circuit),
+  marks: clashMarks,
   runs: (p, gap, hidden) =>
     routes(p, { gap })
       .filter(r => !hidden.has(r.circuit.id))

@@ -13,6 +13,7 @@ import { finishSheets } from './draw-finish.js';
 import { cabinetSheets } from './draw-cabinet.js';
 import { wiringSheets } from './wiring-sheets.js';
 import { pipeSheets } from './pipe-sheets.js';
+import { clashSheets } from './clash-sheets.js';
 
 const FOOTER =
   'Semua ukuran dalam mm. Skala betul hanya jika dicetak pada A3, 100%. Sahkan ukuran di tapak sebelum memotong. Jangan ukur terus dari kertas.';
@@ -108,7 +109,7 @@ export function sheets(p, date = '', extra = []) {
   const plan = p.walls.length ? [planSheet(p)] : [],
     list = p.items.length ? scheduleSheets(p) : [];
   const surfaces = [...ceilingSheets(p), ...tileSheets(p), ...finishSheets(p)]; // hanya jika projek ada kemasan atau siling
-  const out = [...plan, ...wallSheets(p), ...surfaces, ...cabinetSheets(p), ...list, ...wiringSheets(p), ...pipeSheets(p), ...extra];
+  const out = [...plan, ...wallSheets(p), ...surfaces, ...cabinetSheets(p), ...list, ...wiringSheets(p), ...pipeSheets(p), ...clashSheets(p), ...extra];
   out.forEach((q, i) => q.o.push(...titleBlock(p, date, q, `${i + 1} / ${out.length}`)));
   return out;
 }

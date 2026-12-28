@@ -85,7 +85,8 @@ export function parseElec(raw, p) {
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', seen = new Set(), list = (a, n) => Array.isArray(a) ? a.filter(x => x && typeof x === 'object').slice(0, n) : [];
   const id = v => { const q = typeof v === 'string' && /^[\w-]{1,40}$/.test(v) && !seen.has(v) ? v : uid(); seen.add(q); return q; };
   const e = { drop: num(raw.drop, DROP, 50, 1000), circuits: [], points: [] };
-  e.circuits = list(raw.circuits, 60).map((c, i) => ({ id: id(c.id), name: str(c.name, 60) || 'Litar ' + (i + 1), color: typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[i % COLORS.length] }));
+  e.circuits = list(raw.circuits, 60).map((c, i) => ({ id: id(c.id), name: str(c.name, 60) || 'Litar ' + (i + 1), color: typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[i % COLORS.length],
+    ...(str(c.mcb, 20) && { mcb: str(c.mcb, 20) }), ...(str(c.cable, 30) && { cable: str(c.cable, 30) }), ...(c.cores !== undefined && { cores: num(c.cores, 3, 1, 9) }) }));
   const cs = new Set(e.circuits.map(c => c.id)), ws = new Set(p.walls.map(w => w.id));
   for (const q of list(raw.points, 600)) {
     if (typeof q.kind !== 'string' || !Object.hasOwn(KINDS, q.kind)) continue;
