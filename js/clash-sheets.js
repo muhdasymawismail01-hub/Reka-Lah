@@ -17,7 +17,7 @@ function onlyOnce(lines) {
     return !seen.has(key) && seen.add(key);
   });
 }
-const linesOn = (p, f) => [
+export const linesOn = (p, f) => [
   ...onlyOnce(elecOnFace(p, f).conduits).map(q => ({ ...q, color: WIRE, code: 'W' })),
   ...pipeOnFace(p, f).lines.map(q => ({ ...q, ...SYSTEMS[q.system] })),
 ];

@@ -8,6 +8,7 @@ import { T, wallLen, wallDir, wallById, addWall, clampOpening, onSplit } from '.
 import { readCeil, readSkins, readTile } from './surfaces.js';
 import { GRIPS, GRIP_COLOURS } from './cabinet.js';
 import { readMats } from './mats.js';
+import { onShotSplit, readShots } from './shots.js';
 import { newItem, snapItem } from './items.js';
 import { parseElec, onWallSplit } from './wiring.js';
 import { parsePipe, onPipeSplit } from './pipe.js';
@@ -15,7 +16,7 @@ import { parsePipe, onPipeSplit } from './pipe.js';
 addEN({
   'Fail ini bukan fail projek.': 'This is not a project file.', 'Fail projek ini terlalu besar.': 'This project file is too large.',
 });
-onSplit((...split) => { onWallSplit(...split); onPipeSplit(...split); });
+onSplit((...split) => { onWallSplit(...split); onPipeSplit(...split); onShotSplit(...split); });
 const WALL_COLOR = '#f4f1ea', MAX_LIST = 2000;
 
 export function emptyProject(name = 'Projek baru') {
@@ -115,6 +116,8 @@ export function parseProject(text, report = {}) {
   if (elec) p.elec = elec;
   const pipe = parsePipe(o.pipe, p);
   if (pipe) p.pipe = pipe;
+  const shots = readShots(o.shots, p, id);
+  if (shots.length) p.shots = shots;
   return p;
 }
 

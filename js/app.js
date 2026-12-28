@@ -4,6 +4,7 @@ import * as M from './model.js';
 import { $, isTyping, openSheet, presenting, toggleSheet } from './dom.js';
 import { nameOf } from './catalog.js';
 import { setLang, getLang, applyDOM } from './i18n.js';
+import { shotsDialog } from './shots-ui.js';
 import { matsDialog } from './mats-ui.js';
 import { UNITS, getUnit, setUnit, unitName } from './units.js';
 import * as store from './store.js';
@@ -85,6 +86,7 @@ const CLICK = {
   guideStart() { $('dlg').close(); guide.start(); },
   shut: () => openSheet(null),
   sheet: toggleSheet,
+  shots: shotsDialog,
   cam: goCameraId,
   fin: v => setColour('fin', v), wc: v => setColour('wc', v), wone: v => setColour('wone', v),
   door: setDoor,
@@ -221,6 +223,6 @@ function start(data) { // data = keadaan daripada versi sebelumnya di claude.ai,
   guide.startOnce();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ p: JSON.stringify(M.withPics(app.p)), view: app.view, lang: getLang(), unit: getUnit() }));
+hot?.snapshot?.(() => ({ p: JSON.stringify(state.isUnsaved() ? M.withPhotos(M.withPics(app.p)) : M.withPics(app.p)), view: app.view, lang: getLang(), unit: getUnit() }));
 if (hot?.ready) hot.ready(start);
 else start(hot?.data);

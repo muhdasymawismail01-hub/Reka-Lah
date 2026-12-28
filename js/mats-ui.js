@@ -3,11 +3,12 @@ import * as M from './model.js';
 import { $, esc, say } from './dom.js';
 import { t, addEN } from './i18n.js';
 import { app, commit } from './state.js';
-import { btn, heading, note, openDialog, redrawDialog, row } from './dialogs.js';
+import { btn, heading, note, openDialog, redrawDialog, row, sureFirst } from './dialogs.js';
 import { lengthField, limit, picClass, typedName } from './panels.js';
+import { readPicture } from './picture.js';
 import { readField } from './units.js';
 
-const SIDE = 512, LARGEST = 3e7; // piksel gambar yang disimpan; bait fail asal
+const SIDE = 512; // piksel gambar yang disimpan
 
 const mats = () => app.p.mats || [];
 function card(m, i) {
@@ -27,32 +28,21 @@ const matsHTML = () => heading(t('Bahan sendiri'))
   + row(btn('data-mat-add', t('Tambah gambar'), 'btn'), btn('data-close', t('Siap'), 'btn pri'));
 
 /* ---------- gambar ---------- */
-function shrink(img) {
-  const k = Math.min(1, SIDE / Math.max(img.width, img.height)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(img.width * k));
-  c.height = Math.max(1, Math.round(img.height * k));
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.fillStyle = '#fff'; // PNG lut sinar
-  g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(img, 0, 0, c.width, c.height);
-  return { c, g };
-}
 function average({ c, g }) {
   const { data } = g.getImageData(0, 0, c.width, c.height), sum = [0, 0, 0];
   for (let i = 0; i < data.length; i++) if (i % 4 < 3) sum[i % 4] += data[i];
   return '#' + sum.map(v => Math.round(v * 4 / data.length).toString(16).padStart(2, '0')).join('');
 }
-async function readPicture(file) {
-  if (file.size > LARGEST) throw new Error('besar');
-  const img = await createImageBitmap(file), small = shrink(img), url = small.c.toDataURL('image/jpeg', .82);
-  return { id: M.addPic(url), hex: average(small), ratio: img.height / img.width };
+async function prepare(file) {
+  const pic = await readPicture(file, SIDE, .82);
+  return { id: M.addPic(pic.url), hex: average(pic), ratio: pic.ratio };
 }
 async function addFiles(files) {
   const { p } = app;
   let bad = 0, full = false;
   for (const file of files) {
     if (mats().length >= M.MAX_MATS) { full = true; break; }
-    const pic = await readPicture(file).catch(() => null);
+    const pic = await prepare(file).catch(() => null);
     if (app.p !== p) return; // projek lain dibuka sementara gambar dibaca
     if (!pic?.id) { bad++; continue; }
     if (mats().some(m => m.id === pic.id)) continue;
@@ -74,16 +64,11 @@ function change({ target }) {
   M.resizeMat(app.p, m, { [key]: value });
   commit();
 }
-function remove(i, button) {
-  if (!button.dataset.sure) { // tekan sekali lagi untuk mengesahkan
-    button.dataset.sure = 1;
-    button.textContent = t('Pasti buang?');
-    return;
-  }
+const remove = sureFirst(i => {
   M.removeMat(app.p, mats()[i].id);
   commit();
   redrawDialog();
-}
+});
 export const matsDialog = () => openDialog(matsHTML, { matAdd: () => $('matFile').click(), matDel: remove }, change);
 
 addEN({

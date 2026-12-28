@@ -14,6 +14,7 @@ import { cabinetSheets } from './draw-cabinet.js';
 import { wiringSheets } from './wiring-sheets.js';
 import { pipeSheets } from './pipe-sheets.js';
 import { clashSheets } from './clash-sheets.js';
+import { shotSheets } from './shot-sheets.js';
 
 const FOOTER =
   'Semua ukuran dalam mm. Skala betul hanya jika dicetak pada A3, 100%. Sahkan ukuran di tapak sebelum memotong. Jangan ukur terus dari kertas.';
@@ -109,7 +110,7 @@ export function sheets(p, date = '', extra = []) {
   const plan = p.walls.length ? [planSheet(p)] : [],
     list = p.items.length ? scheduleSheets(p) : [];
   const surfaces = [...ceilingSheets(p), ...tileSheets(p), ...finishSheets(p)]; // hanya jika projek ada kemasan atau siling
-  const out = [...plan, ...wallSheets(p), ...surfaces, ...cabinetSheets(p), ...list, ...wiringSheets(p), ...pipeSheets(p), ...clashSheets(p), ...extra];
+  const out = [...plan, ...wallSheets(p), ...surfaces, ...cabinetSheets(p), ...list, ...wiringSheets(p), ...pipeSheets(p), ...clashSheets(p), ...shotSheets(p), ...extra];
   out.forEach((q, i) => q.o.push(...titleBlock(p, date, q, `${i + 1} / ${out.length}`)));
   return out;
 }
@@ -127,6 +128,7 @@ function svgShape(q) {
   }
   const dash = q.dash ? ` stroke-dasharray="${q.dash}"` : '',
     st = `stroke="${q.w ? q.c : 'none'}" stroke-width="${q.w}" fill="${q.fill || 'none'}"${dash}`;
+  if (q.k === 'image') return `<image x="${f2(q.x)}" y="${f2(q.y)}" width="${f2(q.w)}" height="${f2(q.h)}" href="${esc(q.src)}"/>`;
   if (q.k === 'line') return `<line x1="${f2(q.x1)}" y1="${f2(q.y1)}" x2="${f2(q.x2)}" y2="${f2(q.y2)}" ${st}/>`;
   if (q.k === 'poly') return `<polygon points="${q.pts.map(a => a.map(f2)).join(' ')}" ${st}/>`;
   return `<circle cx="${f2(q.x)}" cy="${f2(q.y)}" r="${f2(q.r)}" ${st}/>`;
@@ -155,6 +157,8 @@ function pdfText(d, q) {
     r = (q.r * Math.PI) / 180;
   d.text(t, q.x - Math.cos(r) * w, q.y - Math.sin(r) * w, { angle: -q.r });
 }
+const pdfImage = (d, q) => d.addImage(q.src, /^data:image\/(\w+)/.exec(q.src)[1].toUpperCase(), q.x, q.y, q.w, q.h);
+const PDF = { text: pdfText, image: pdfImage };
 function pdfShape(d, q) {
   const mode = q.fill && q.w ? 'FD' : q.fill ? 'F' : 'S';
   d.setLineDashPattern(q.dash || [], 0);
@@ -178,7 +182,7 @@ export function toPDF(list, jsPDF) {
   const d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
   list.forEach((sh, i) => {
     if (i) d.addPage('a3', 'landscape');
-    for (const q of sh.o) (q.k === 'text' ? pdfText : pdfShape)(d, q);
+    for (const q of sh.o) (PDF[q.k] || pdfShape)(d, q);
   });
   return d;
 }

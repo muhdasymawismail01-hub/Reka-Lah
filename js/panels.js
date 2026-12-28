@@ -162,7 +162,7 @@ export function changeSkin(label, change) {
   commit();
 }
 function wallPanel(w) {
-  const { p } = app, inner = M.innerLen(p, w);
+  const { p } = app, inner = M.innerLen(p, w), faces = M.allFaces(p).filter(f => f.walls.includes(w.id));
   const setLength = v => {
     if (!M.follow(p, () => M.setWallLength(p, w.id, limit(v, 200, 50000, inner)))) say(t('Panjang itu menyebabkan dinding lain terlalu pendek.'));
   };
@@ -171,7 +171,7 @@ function wallPanel(w) {
     lengthField('w-t', t('Tebal'), w.t, v => M.follow(p, () => { w.t = limit(v, 50, 500, w.t); })),
   ) + h3(t('Warna dinding ini')) + swatches('wone', COLOURS, w.color || p.wallColor)
     + (w.color ? `<p><button class="btn" data-do="wreset">${t('Ikut warna projek')}</button></p>` : '')
-    + M.allFaces(p).filter(f => f.walls.includes(w.id)).map(skinFields).join('')
+    + faces.map(skinFields).join('') + h3(t('Rekod gambar tapak')) + `<div class="row">${faces.map(f => `<button class="btn" data-shots="${f.label}">${t('Dinding {0}', f.label)}</button>`).join('')}</div>`
     + note(t('Seret dinding untuk mengalihnya. Seret bulatan kuning untuk mengubah bucu.'));
 }
 const problems = id => app.issues.filter(i => i.ids.includes(id)).map(i => `<p class="note" style="color:var(--bad)">${esc(i.msg)}</p>`).join('');

@@ -2,6 +2,8 @@
 import { addEN } from './i18n.js';
 
 addEN({
+  'Rekod gambar tapak': 'Site photo record', 'Rekod gambar tapak ({0})': 'Site photo record ({0})',
+  '{0} gambar tapak tiada dalam browser ini, jadi tidak masuk ke dalam fail.': 'Site photos missing from this browser, so not in the file: {0}.',
   'Pemegang': 'Handles', 'Palang': 'Bar', 'Palang panjang': 'Long bar', 'Tombol': 'Knob', 'Tiada pemegang': 'No handle', 'Krom': 'Chrome', 'Emas': 'Brass',
   'Kabinet sudut': 'Corner cabinet', 'Letak dekat bucu bilik. Bucu L akan masuk ke sudut dengan sendiri.': 'Place it near a room corner. The L turns to fit by itself.', 'Dalam setiap sisi': 'Depth of each side',
   'Bahan sendiri': 'My materials', 'Urus bahan': 'Manage materials', 'Tambah gambar bahan': 'Add material pictures',

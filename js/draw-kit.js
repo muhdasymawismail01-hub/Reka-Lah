@@ -140,6 +140,7 @@ export function pen() {
         dash,
       );
     },
+    image: (x, y, w, h, src) => o.push({ k: 'image', x, y, w, h, src }),
     circle: (x, y, r, w = 0.18, c = INK, fill) => o.push({ k: 'circle', x, y, r, w, c, fill }),
     text: (x, y, s, size = 3, opt = {}) => put(o, x, y, s, size, opt),
     note(x, y, s, size, opt = {}) {

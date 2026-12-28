@@ -21,8 +21,9 @@ export function deleteProject(id) {
 export const readPic = id => get(PIC + id);
 export const writePics = (ids, picOf) => ids.every(id => get(PIC + id) || !picOf(id) || set(PIC + id, picOf(id)));
 const keysOf = kind => attempt(() => Object.keys(localStorage), []).filter(k => k.startsWith(PREFIX + kind));
+export const projectTexts = () => keysOf(PROJECT).map(k => localStorage.getItem(k)).join();
 function dropPics() { // buang gambar yang tidak digunakan oleh mana-mana projek
-  const all = keysOf(PROJECT).map(k => localStorage.getItem(k)).join();
+  const all = projectTexts();
   for (const k of keysOf(PIC)) if (!all.includes(k.slice((PREFIX + PIC).length))) remove(k.slice(PREFIX.length));
 }
 // Senarai projek, yang terbaru dahulu.

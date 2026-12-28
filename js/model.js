@@ -7,6 +7,7 @@ export * from './wallpath.js';
 export * from './surfaces.js';
 export * from './mats.js';
 export * from './items.js';
+export * from './shots.js';
 export * from './follow.js';
 export * from './cabinet.js';
 export * from './project.js';

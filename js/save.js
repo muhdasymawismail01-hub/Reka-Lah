@@ -3,6 +3,8 @@ import { say } from './dom.js';
 import { t } from './i18n.js';
 import { nameOf } from './catalog.js';
 import { withPics } from './mats.js';
+import { photoIds, photoOf, withPhotos } from './shots.js';
+import { loadPhotos } from './photo-store.js';
 import { app } from './state.js';
 import { toPDF } from './drawings.js';
 import { currentSheets } from './views.js';
@@ -46,6 +48,7 @@ async function once(work) {
 export const savePDF = () => once(makePDF);
 export const savePhoto = () => once(makePhoto);
 async function makePDF() {
+  await loadPhotos(photoIds(app.p));
   const S = currentSheets();
   if (!S.length) return say(t('Lukis bilik dahulu.'));
   try {
@@ -56,4 +59,10 @@ async function makePDF() {
 async function makePhoto() {
   try { await saveFile(nameOf(app.p.name) + ' - 3D.png', await app.view3d.photo()); } catch (e) { say(e.message); }
 }
-export const saveProject = () => saveFile(nameOf(app.p.name) + '.json', JSON.stringify(withPics(app.p), null, 1), 'application/json');
+export async function saveProject() {
+  const { p } = app, ids = photoIds(p);
+  await loadPhotos(ids);
+  await saveFile(nameOf(p.name) + '.json', JSON.stringify(withPhotos(withPics(p)), null, 1), 'application/json');
+  const gone = ids.filter(id => !photoOf(id)).length;
+  if (gone) say(t('{0} gambar tapak tiada dalam browser ini, jadi tidak masuk ke dalam fail.', gone), 8000);
+}

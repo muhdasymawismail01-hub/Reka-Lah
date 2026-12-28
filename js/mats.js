@@ -10,7 +10,7 @@ const pics = new Map();
 let own = [], stored = () => null;
 
 const isPic = s => typeof s === 'string' && s.length <= MAX_PIC && PIC.test(s);
-function hash(s) { // cyrb53
+export function hash(s) { // cyrb53
   let a = 0xdeadbeef, b = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);

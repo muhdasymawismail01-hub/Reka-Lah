@@ -3,15 +3,16 @@ import * as M from './model.js';
 import { $, esc, say } from './dom.js';
 import { t, locale } from './i18n.js';
 import { nameOf } from './catalog.js';
-import { app, commit, openProject, setTool, isUnsaved } from './state.js';
+import { app, commit, openProject, setTool, isUnsaved, savedText } from './state.js';
 import { show } from './views.js';
 import { saveProject } from './save.js';
 import { lengthField, limit, typedName } from './panels.js';
 import { getUnit, readField, stepField, unitName } from './units.js';
 import * as store from './store.js';
+import { sweepPhotos } from './photo-store.js';
 import { helpHTML } from './guide.js';
 
-const MAX_FILE = 2e7; // bait
+const MAX_FILE = 5e7; // bait
 let extra = {}, changed = () => {}, build = null; // pembina dialog yang sedang dibuka
 
 // Fokus pada tajuk, bukan medan pertama, supaya papan kekunci tablet tidak terbuka.
@@ -20,6 +21,12 @@ export const btn = (attr, label, cls = 'btn') => `<button class="${cls}" ${attr}
 export const note = text => `<p class="note">${text}</p>`;
 export const row = (...buttons) => `<div class="row">${buttons.join('')}</div>`;
 
+// Tindakan yang membuang: butang perlu ditekan sekali lagi untuk mengesahkan.
+export const sureFirst = act => (value, button) => {
+  if (button.dataset.sure) return act(value);
+  button.dataset.sure = 1;
+  button.textContent = t('Pasti buang?');
+};
 export function openDialog(builder, clicks = {}, change = () => {}) { // tindakan butang dan medan milik dialog ini
   build = builder;
   extra = clicks;
@@ -89,15 +96,11 @@ function openSaved(id) {
     $('dlg').close();
   } catch (e) { say(e.message); }
 }
-function deleteSaved(id, button) {
-  if (!button.dataset.sure) { // tekan sekali lagi untuk mengesahkan
-    button.dataset.sure = 1;
-    button.textContent = t('Pasti buang?');
-    return;
-  }
+const deleteSaved = sureFirst(id => {
   store.deleteProject(id);
+  sweepPhotos(store.projectTexts() + savedText());
   projectDialog();
-}
+});
 function openSample() {
   openProject(M.sampleProject(), true);
   $('dlg').close();

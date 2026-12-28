@@ -26,6 +26,8 @@ export const tx = (...a) => esc(t(...a));
 export const note = text => `<p class="note">${text}</p>`;
 export const button = (attrs, body) => `<button ${attrs}>${body}</button>`;
 export const doing = (act, text, cls = '') => button(`class="btn ${cls}" data-w-do="${act}"`, tx(text));
+const shotsButton = p =>
+  `<p>${button('class="btn" data-shots=""', p.shots ? tx('Rekod gambar tapak ({0})', p.shots.length) : tx('Rekod gambar tapak'))}</p>`;
 export const list = (cls, rows) => `<ul class="${cls}">${rows.join('')}</ul>`;
 export const named = text => `aria-label="${esc(text)}"`;
 export const bind = (name, id) => `data-w-field="${name}" data-w-id="${esc(id)}"`;
@@ -127,6 +129,7 @@ export function createPointPanel(
       autoHTML(spec, p, asking),
       paletteHTML(spec, getKind()),
       data ? spec.lists(p, getHidden()) : '',
+      shotsButton(p),
       data?.points.length ? warningsHTML(spec.checks(p), sel?.id) : '',
       `<p class="wr-foot">${tx(spec.scope)}</p>`,
     ].join('');

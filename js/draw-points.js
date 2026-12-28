@@ -330,4 +330,5 @@ export function wallLayer(P, X0, Y0, W, H, { D, points, lines: shown, risky, lan
   const taken = [],
     home = inWall(C, 3);
   for (const q of pts) placeTag(P, taken, q.c, q.B, q.no, c => home(c) && clearOf(keep, c), q.label);
+  return C;
 }

@@ -6,6 +6,7 @@ import * as store from './store.js';
 import { say } from './dom.js';
 import { t } from './i18n.js';
 import { cleanElec } from './wiring.js';
+import { keepPhotos, loadPhotos } from './photo-store.js';
 import { cleanPipe } from './pipe.js';
 
 const MAX_UNDO = 80;
@@ -13,16 +14,26 @@ export const app = {
   p: null, sel: null, many: false, tool: 'pilih', view: 'pelan', issues: [], plan: null, view3d: null,
   refresh() {}, paint() {}, selected() {}, toolChanged() {},
 };
-let past = [], future = [], saved = '', warned = false, unsaved = false, queued = false, nudged = false;
+let past = [], future = [], saved = '', warned = false, textLost = false, photosLost = false, queued = false, nudged = false;
 
 export const savedText = () => saved;
 export const canUndo = () => past.length > 0;
 export const canRedo = () => future.length > 0;
 
-export const isUnsaved = () => unsaved;
+export const isUnsaved = () => textLost || photosLost;
 function persist() {
   const pics = store.writePics((app.p.mats || []).map(m => m.id), M.picOf);
-  unsaved = !store.writeProject(app.p.id, saved) || !pics;
+  textLost = !store.writeProject(app.p.id, saved) || !pics;
+  showUnsaved();
+  const { id } = app.p;
+  keepPhotos(M.photoIds(app.p)).then(ok => {
+    if (app.p.id !== id || photosLost === !ok) return;
+    photosLost = !ok;
+    showUnsaved();
+  });
+}
+function showUnsaved() {
+  const unsaved = isUnsaved();
   document.body.classList.toggle('unsaved', unsaved);
   if (!unsaved || warned) return;
   warned = true;
@@ -32,6 +43,7 @@ export function commit() {
   M.useMats(app.p.mats);
   cleanElec(app.p);
   cleanPipe(app.p);
+  M.cleanShots(app.p);
   const now = JSON.stringify(app.p);
   if (now !== saved) {
     past.push(saved);
@@ -70,6 +82,8 @@ export function openProject(p, isNew) {
   if (app.p && saved) persist();
   M.useMats(p.mats);
   Object.assign(app, { p, sel: null });
+  photosLost = false;
+  loadPhotos(M.photoIds(p)).then(n => { if (n && app.p.id === p.id) app.refresh(); });
   past = []; future = [];
   saved = JSON.stringify(p);
   if (isNew) persist();
