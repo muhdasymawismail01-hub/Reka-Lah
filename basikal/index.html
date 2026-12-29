@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jutawan basikal</title>
+<meta name="claude:search" content="Game pengurusan kedai basikal dalam Bahasa Melayu. Bermula membaiki basikal di depan rumah, pemain naik ke gerai, kedai, bengkel jenama sendiri dan kilang sehingga menjadi jutawan. Ada permainan mini membaiki, tawar-menawar, pesanan pengedar, pekerja dan barisan pengeluaran. Bicycle repair and factory tycoon game with illustrated Malaysian scenes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{--wall:#1d8a86;--deep:#0b4a4c;--ink:#10302f;--paper:#fffdf4;--sun:#ffc93c;--red:#d93a2b;--line:#cfe0d6;--soft:#e4f2ea;--ok:#23813f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--deep);color:var(--ink);font:700 16px/1.45 Nunito,"Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+button{font:inherit;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer;box-shadow:0 3px 0 var(--ink);touch-action:manipulation}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--sun)}
+button.bad{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;padding:10px 16px;background:var(--deep);color:#fff}
+header .num{font-size:24px}
+header small{font-size:13px;opacity:.85;display:block;line-height:1.1}
+header .sp{flex:1}
+header button{box-shadow:none;border-color:#fff;background:transparent;color:#fff;padding:4px 12px}
+header button.go{background:var(--sun);color:var(--ink);border-color:var(--sun)}
+#clock{height:6px;background:#06393a}#clock i{display:block;height:100%;width:0;background:var(--sun)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);height:calc(100% - 72px)}
+#scene{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--wall)}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+#sign{position:relative;align-self:center;margin-top:12px;max-width:92%;padding:8px 26px 10px;background:var(--red);color:#fff;border:4px solid #fff;border-radius:8px;box-shadow:0 5px 0 #0004;font-size:clamp(22px,3.4vw,38px);text-align:center;overflow-wrap:anywhere}
+#stand{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#stand>svg{width:min(100%,660px);flex:1 1 auto;min-height:190px;max-height:460px}
+#job{position:relative;width:100%;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;min-height:62px}
+#job p{background:var(--paper);border-radius:10px;padding:8px 14px}
+.hot{cursor:pointer}.hot circle{animation:pulse 1.1s infinite alternate}
+@keyframes pulse{to{stroke-width:12}}
+#queue{position:relative;background:#8f4a2b;border-top:8px solid #b9673e;padding:10px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-height:132px}
+#queue>p{grid-column:1/-1;align-self:center;text-align:center;color:#fff}
+.cust{padding:4px;display:flex;flex-direction:column;align-items:center;background:var(--soft);line-height:1.15;font-size:14px}
+.cust svg{height:64px;width:100%}
+.bar{height:8px;width:100%;border-radius:5px;background:#0003;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar i.low{background:var(--red)}
+#side{background:var(--paper);display:flex;flex-direction:column;overflow:hidden}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft)}
+nav button{font-size:15px;line-height:1.15;border:0;border-radius:0;box-shadow:none;background:none;min-height:52px;padding:4px;border-bottom:4px solid transparent}
+nav button:active:not(:disabled){transform:none}
+nav button[aria-pressed=true]{background:var(--paper);border-color:var(--red)}
+#panel{overflow-y:auto;padding:16px;flex:1}
+#panel h2{font-size:22px;margin:22px 0 4px}#panel h2:first-child{margin-top:0}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 0;border-bottom:2px solid var(--line)}
+.row>svg{width:92px;height:60px;flex:none}.row>svg.ic{width:38px;height:38px}
+.row>div{flex:1 1 120px;line-height:1.25}
+.row small,.note{font-size:14px;font-weight:500;display:block}
+.acts{display:flex;gap:8px;flex:none!important}
+dialog{border:4px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto}
+dialog::backdrop{background:#06292bc4}
+dialog h2{font-size:30px;margin-bottom:8px}
+dialog p{margin-bottom:12px}
+dialog svg{display:block;width:100%;max-height:230px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.foot button{flex:1 1 130px}
+.say{background:var(--soft);padding:12px 14px;border-radius:12px}
+label{display:block}
+input[type=text]{width:100%;font:inherit;min-height:46px;padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);margin:4px 0 12px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.pick button{font-size:14px;line-height:1.2;padding:6px;box-shadow:none}.pick svg{height:60px}
+.pick [aria-pressed=true]{background:var(--sun)}
+.gauge{position:relative;height:48px;border:3px solid var(--ink);border-radius:10px;background:#f6d9cf;overflow:hidden;margin:10px 0}
+.gauge b,.gauge i{position:absolute;top:0;bottom:0}.gauge b{background:#4bb867}.gauge i{width:6px;margin-left:-3px;background:var(--ink)}
+.big{width:100%;min-height:76px;font-size:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+dl{display:grid;grid-template-columns:1fr auto;margin:12px 0;gap:6px 12px}dd{margin:0;text-align:right}dl .tot{border-top:3px solid var(--ink);padding-top:6px;font-size:22px}
+#toast{width:max-content;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;text-align:center}
+#toast.on{opacity:1}
+@media(max-width:860px){html,body{height:auto}main{grid-template-columns:minmax(0,1fr);height:auto}#stand>svg{height:clamp(205px,48vw,340px);flex:none}#side,#panel{overflow:visible}header{position:sticky;top:0;z-index:3;gap:4px 14px;padding:8px 12px}header .num{font-size:20px}#sign{margin-top:8px;padding:4px 18px 6px}#queue{min-height:124px;padding:8px}}
+@media(max-width:560px){header .sp{flex-basis:100%;height:0}header{gap:4px 8px}header button{flex:1 1 auto;padding:4px 6px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#goal{border:0;border-radius:0;box-shadow:none;text-align:left;background:var(--deep);color:#fff;padding:10px 16px;line-height:1.3;font-size:14px}
+#goal:active:not(:disabled){transform:none}#goal b{font-size:16px}#goal .bar{background:#ffffff40}#goal .bar i{background:var(--sun)}
+#goal.ok{background:var(--sun);color:var(--ink)}#goal.ok .bar{display:none}
+#crew{position:absolute;inset:auto 10px 58px;display:flex;justify-content:space-between;pointer-events:none}
+#lines~#crew{position:relative;inset:auto;justify-content:center;padding:0 16px;height:112px;flex:none}
+.wk{flex:0 1 74px;text-align:center;font-size:13px;line-height:1.1}.wk svg{display:block;height:128px;width:74px;margin:auto}#lines~#crew svg{height:92px;width:54px}#lines~#crew .wk{flex-basis:62px}
+.wk span{white-space:nowrap;background:var(--ink);color:#fff;border-radius:6px;padding:1px 6px}
+.on .wk svg{animation:bob .7s infinite alternate}.on .wk:nth-child(2n) svg{animation-delay:-.35s}@keyframes bob{to{transform:translateY(-4px)}}
+.row>svg.wf{width:46px;height:64px}
+#lines{position:relative;width:100%;flex:1;padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-content:safe center;overflow:auto}
+#lines.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.many .belt{--h:42px;height:62px;border-bottom-width:10px;margin-bottom:5px}.many .belt svg{width:84px;height:50px}.many .line{padding:4px 10px 6px}.many .acts{flex-wrap:wrap;gap:4px}
+.line{background:#fffdf4f2;border:3px solid var(--ink);border-radius:12px;padding:8px 10px}
+.line.rosak{background:#ffd9cf}
+.belt{--h:65px;position:relative;height:84px;overflow:hidden;border-bottom:14px solid #25303a;margin:0 -10px 8px}
+.belt::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--sun)}
+.belt svg{position:absolute;bottom:0;width:130px;height:78px;margin-left:calc(-1*var(--h))}
+.line .acts{justify-content:space-between;align-items:center;font-size:14px;line-height:1.2}
+.line button{font-size:14px;padding:4px 10px}
+.belt div{position:absolute;bottom:0;left:calc(var(--h) + (100% - 2*var(--h))*var(--p,0))}
+.bikes-1 .belt{height:170px;--h:135px}.bikes-1 .belt svg{height:160px;width:270px}
+</style>
+</head>
+<body>
+<header>
+  <div><small>Tunai</small><span class="num" id="money"></span></div>
+  <div><small id="dayn"></small><span class="num" id="time"></span></div>
+  <div><small>Rating</small><span class="num" id="rep"></span></div>
+  <span class="sp"></span>
+  <button id="open" class="go" data-a="open">Buka kedai</button>
+  <button id="fast" data-a="fast"></button>
+  <button id="snd" data-a="sound"></button>
+  <button data-a="help">Menu</button>
+</header>
+<div id="clock"><i></i></div>
+<main>
+  <section id="scene" aria-label="Bengkel">
+    <svg id="bg" viewBox="0 0 900 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    <h1 id="sign"></h1>
+    <div id="stand"></div>
+    <div id="queue"></div>
+  </section>
+  <section id="side" aria-label="Urus kedai">
+    <button id="goal" data-a="tab" data-v="naik"></button>
+    <nav>
+      <button data-a="tab" data-v="rak"></button>
+      <button data-a="tab" data-v="beli"></button>
+      <button data-a="tab" data-v="staf">Pekerja</button>
+      <button data-a="tab" data-v="naik">Naik taraf</button>
+    </nav>
+    <div id="panel"></div>
+  </section>
+</main>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status"></div>
+<script src="scenes.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rm=n=>(n<0?'-':'')+'RM '+Math.abs(Math.round(n)).toLocaleString('en-MY');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---------- Data (ubah nombor di sini untuk imbangkan game) ---------- */
+const DAY=120, JUTA=1000000, KEY='kedai-basikal-v2';
+// Untuk naik peringkat: tunai cukup untuk `cost` dan capai `need`. Peringkat 3 ke atas ialah mod kilang.
+const STAGES=[
+  {n:'Depan rumah',rent:0,credit:150,rack:[0],mult:1,cost:500,need:['served',8,'servis pelanggan'],d:'Baiki basikal jiran di halaman rumah dengan peti alat lama.'},
+  {n:'Gerai tepi jalan',rent:20,credit:300,rack:[3,4,5],mult:1.25,cost:2000,need:['sold',3,'basikal dijual'],d:'Kini anda boleh membeli basikal terpakai, membaikinya dan menjualnya semula.'},
+  {n:'Kedai sendiri',rent:80,credit:500,rack:[5,8,10],mult:1.7,cost:7000,need:['sold',12,'basikal dijual'],d:'Lebih ramai pelanggan, rak lebih besar, basikal baharu dan pasukan pekerja lebih besar.'},
+  {n:'Bengkel jenama sendiri',rent:300,credit:5000,batch:1,lines:3,wage:250,cost:60000,need:['made',80,'basikal dikeluarkan'],d:'Anda kini mengeluarkan basikal sendiri. Terima pesanan pengedar dan atur barisan pemasangan.'},
+  {n:'Kilang basikal',rent:2000,credit:30000,batch:6,lines:6,wage:1500,cost:JUTA,d:'Pengeluaran besar-besaran untuk pasaran eksport. Matlamat terakhir: tunai RM 1 juta.'}];
+const FUPS={
+  lini:{n:'Barisan pengeluaran',d:'Tambah satu barisan. Gaji pekerja bertambah.',c:[8000,14000,60000,90000,120000]},
+  mesin:{n:'Mesin lebih laju',d:'Pengeluaran 30% lebih pantas.',c:[6000,18000,60000,120000]},
+  jenama:{n:'Kempen jenama',d:'Pengedar sanggup bayar 10% lebih.',c:[5000,15000,50000,100000]}};
+const ROLES={
+  mekanik:{n:'Mekanik',d:'Membaiki basikal di dirian secara automatik.'},
+  jurujual:{n:'Jurujual',d:'Menjual basikal di rak kepada pembeli.'},
+  stok:{n:'Penjaga stor',d:'Memastikan setiap alat ganti sentiasa ada 2, pada harga pagi.'},
+  operator:{n:'Operator',d:'Mempercepat semua barisan 8% setiap bintang.'},
+  juruteknik:{n:'Juruteknik',d:'Membaiki mesin rosak secara automatik.'},
+  pemasaran:{n:'Pemasaran',d:'Harga pesanan naik 2% setiap bintang dan pesanan siap dihantar automatik.'}};
+const PROMO={mekanik:'operator',jurujual:'pemasaran',stok:'juruteknik'}; // tukar tugas apabila masuk mod kilang
+const PAY=[12,18,35,120,600], CREW=[1,2,4,6,12]; // gaji sehari setiap bintang, had pekerja
+const FACT=['tayar','rantai','pedal'];
+const PARTS={ // cost = harga pembekal, fee = caj kepada pelanggan
+  tayar:{part:'Tiub',job:'Pam tayar',bad:'Tayar pancit',cost:8,fee:28},
+  rantai:{part:'Rantai',job:'Pasang rantai',bad:'Rantai putus',cost:22,fee:58},
+  rim:{part:'Jejari',job:'Luruskan rim',bad:'Rim bengkok',cost:12,fee:44},
+  brek:{part:'Pad brek',job:'Laras brek',bad:'Brek longgar',cost:14,fee:40},
+  sadel:{part:'Sadel',job:'Tukar sadel',bad:'Sadel koyak',cost:30,fee:68},
+  pedal:{part:'Pedal',job:'Ketatkan pedal',bad:'Pedal tercabut',cost:18,fee:45}};
+const TYPES={
+  mini:{n:'Basikal budak',buy:140,mkt:220,R:62},
+  bandar:{n:'Basikal bandar',buy:250,mkt:380,R:86},
+  lipat:{n:'Basikal lipat',buy:320,mkt:480,R:60},
+  klasik:{n:'Basikal klasik',buy:450,mkt:650,R:92},
+  mtb:{n:'Mountain bike',buy:640,mkt:900,R:90},
+  lumba:{n:'Basikal lumba',buy:1080,mkt:1500,R:90},
+  elektrik:{n:'Basikal elektrik',buy:2500,mkt:4200,R:88}};
+const SHOP=Object.keys(TYPES).filter(k=>k!=='elektrik');
+// pr = nisbah harga borong, rd = kos membangunkan model
+const MODELS={bandar:{pr:.8,rd:0},klasik:{pr:.86,rd:5000},lipat:{pr:.92,rd:9000},mtb:{pr:1,rd:20000},lumba:{pr:1.08,rd:50000},elektrik:{pr:1.2,rd:100000}};
+const UPS={
+  alat:{s:0,n:'Set alat pro',d:'Zon hijau lebih lebar semasa membaiki.',c:[150,500,1200]},
+  rak:{s:1,n:'Rak pamer',d:'Muat lebih banyak basikal.',c:[300,700]},
+  bangku:{s:1,n:'Bangku dan kipas',d:'Pelanggan 30% lebih sabar.',c:[200,500]},
+  papan:{s:0,n:'Iklan setempat',d:'Lebih ramai pelanggan datang.',c:[120,700]}};
+const COLORS=['#d93a2b','#ffc93c','#2d63b8','#f4f0e2','#e8742c','#25303a','#d85c8a'];
+const DEALERS=[['Kedai Maju','Koperasi sekolah','Pasar raya','Kelab basikal','Resort pantai','Kedai Ah Seng','Majlis daerah'],['Pengedar Jepun','Pengedar Belanda','Rangkaian Jakarta','Pengedar Bangkok','Rangkaian hotel','Sewa basikal KL','Pengedar Sydney']];
+const NAMES=['Aiman','Siti','Mei Ling','Kumar','Farah','Pak Din','Jason','Kavitha','Hafiz','Mak Yah','Wei Jie','Nurul','Ravi','Azlan'];
+
+/* ---------- Keadaan ---------- */
+const fresh=name=>({v:2,name,stage:0,money:150,day:1,t:0,phase:'pagi',rep:3,staff:[],apply:[],ht:{},won:false,told:false,fast:false,id:10,next:1,help:0,
+  parts:Object.fromEntries(Object.keys(PARTS).map(k=>[k,1])),up:{alat:0,rak:0,bangku:0,papan:0},bikes:[],scrap:[],queue:[],job:null,
+  fup:{lini:0,mesin:0,jenama:0},models:['bandar'],lines:[],stock:{},orders:[],made:0,
+  log:zero(),served:0,sold:0,mute:false,seen:false});
+const zero=()=>({repair:0,sales:0,parts:0,bikes:0,ups:0,lost:0,done:0,sold:0,made:0});
+let S,tab='rak',G=null,sale=null,held=false,last=0,saveT=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.v===2?s:null}catch{return null}};
+const partCost=k=>Math.round(PARTS[k].cost*(S.phase==='buka'?1.4:1));
+const value=b=>TYPES[b.type].mkt*(b.used?.72*b.q:1);
+const ready=()=>S.bikes.filter(b=>!b.faults.length&&!(S.job&&S.job.bike.id===b.id));
+const st=()=>STAGES[S.stage], fac=()=>S.stage>2, rack=()=>st().rack[Math.min(S.up.rak,st().rack.length-1)];
+const rent=()=>st().rent, power=k=>S.staff.reduce((a,w)=>a+(w.role===k?w.skill:0),0), pay=w=>PAY[S.stage]*w.skill, wage=()=>S.staff.reduce((a,w)=>a+pay(w),0)+(fac()?S.lines.length*st().wage:0);
+const roles=()=>fac()?['operator','juruteknik','pemasaran']:S.stage?['mekanik','jurujual','stok']:['mekanik'];
+const lookFor=n=>[Math.random()*4|0,['Siti','Farah','Nurul','Mak Yah'].includes(n)?1:n==='Pak Din'?2:['Mei Ling','Kavitha'].includes(n)?4:pick([0,0,3]),Math.random()*5|0];
+const newApply=()=>{const free=NAMES.filter(n=>!S.staff.some(w=>w.name===n)).sort(()=>Math.random()-.5),rs=roles();S.apply=[0,1,2].map(i=>({id:S.id++,name:free[i]||pick(NAMES),role:rs[i%rs.length],skill:1+(Math.random()*(S.stage?3:2)|0)})).map(w=>({...w,look:lookFor(w.name)}))};
+const goalOk=()=>S.money>=st().cost&&(!st().need||S[st().need[0]]>=st().need[1]);
+const stockOf=k=>S.stock[k]||0;
+const unitTime=k=>5*TYPES[k].mkt/380/(1+.3*S.fup.mesin)/(1+.08*power('operator')), unitCost=k=>Math.round(TYPES[k].buy*.55);
+const dayCap=k=>S.lines.length*DAY/unitTime(k)*st().batch;
+const rep=d=>S.rep=clamp(S.rep+d,1,5);
+const faults=n=>Object.keys(PARTS).sort(()=>Math.random()-.5).slice(0,n);
+const newScrap=()=>S.scrap=[0,1,2].map(i=>{const type=pick(S.stage<2?['mini','bandar','lipat','klasik']:SHOP),f=faults(2+(Math.random()*3|0));
+  return{id:S.id++,type,color:pick(COLORS),faults:f,q:1,qs:[],used:true,cost:Math.round(TYPES[type].mkt*rnd(.24,.34)/5)*5}});
+
+/* ---------- Bunyi ---------- */
+let ac;
+const beep=(f,d=.09,w='triangle',at=0)=>{if(!S||S.mute)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=w;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}};
+const ding=()=>{beep(1320,.35,'sine');beep(1760,.4,'sine',.12)}, cash=()=>{beep(660);beep(880,.1,'triangle',.08);beep(1320,.2,'triangle',.16)}, bad=()=>beep(150,.25,'sawtooth');
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)};
+
+/* ---------- Lukisan ---------- */
+const hub={tayar:g=>[g.B[0]+g.R*.55,g.B[1]+g.R*.75],rim:g=>g.A,rantai:g=>[(g.A[0]+g.C[0])/2+18,g.C[1]+22],brek:g=>[g.B[0]-6,g.B[1]-g.R-4],sadel:g=>[g.P[0]-4,g.P[1]-6],pedal:g=>[g.C[0]+34,g.C[1]+18]};
+function geo(type){const R=TYPES[type].R,y=350-R,sm=R<70;
+  return{R,A:[sm?165:145,y],B:[sm?440:458,y],C:[282,sm?282:272],T:[250,sm?205:165],P:[238,type==='lumba'?112:128],H:[sm?398:402,type==='lumba'?146:150],F:[sm?408:414,sm?200:184]}}
+function bike(b,o={}){
+  const mt=['mtb','elektrik'].includes(b.type),g=geo(b.type),{R,A,B,C,T,P,H,F}=g,f=b.faults||[],c=b.color,bad=k=>f.includes(k),w=mt?17:b.type==='lumba'?7:12;
+  const L=(p,q,s=c,k=11)=>`<path d="M${p}L${q}" stroke="${s}" stroke-width="${k}" stroke-linecap="round" fill="none"/>`;
+  const wheel=(p,front)=>{let s='';for(let i=0;i<14;i++){const a=i*Math.PI/7;s+=`M${p}l${(Math.cos(a)*(R-6)).toFixed(1)} ${(Math.sin(a)*(R-6)).toFixed(1)}`}
+    const bent=!front&&bad('rim'),flat=front&&bad('tayar');
+    return`<g ${bent?`transform="translate(${p}) rotate(18) scale(1 .84) translate(${-p[0]} ${-p[1]})"`:''}><path d="${s}" stroke="#9fb1b3" stroke-width="2"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="${R-w/2-3}" fill="none" stroke="#dfe7e6" stroke-width="5"/>
+    ${flat?`<path d="M${p[0]-R*.62} ${p[1]+R*.7}A${R-w/2} ${R-w/2} 0 1 1 ${p[0]+R*.62} ${p[1]+R*.7}Q${p[0]+R*.95} ${p[1]+R} ${p[0]} ${p[1]+R-2}Q${p[0]-R*.95} ${p[1]+R} ${p[0]-R*.62} ${p[1]+R*.7}Z" fill="none" stroke="#1b2326" stroke-width="${w}" stroke-linejoin="round"/>`
+    :`<circle cx="${p[0]}" cy="${p[1]}" r="${R-w/2}" fill="none" stroke="#1b2326" stroke-width="${w}" ${mt?'stroke-dasharray="15 3"':''}/>`}
+    ${['klasik','lipat','mini'].includes(b.type)&&!flat?`<circle cx="${p[0]}" cy="${p[1]}" r="${R-w-1}" fill="none" stroke="#f3e6c4" stroke-width="3"/>`:''}
+    <circle cx="${p[0]}" cy="${p[1]}" r="8" fill="#5b6b6e"/></g>`};
+  const fender=p=>`<path d="M${p[0]-R-5} ${p[1]+10}A${R+6} ${R+6} 0 0 1 ${p[0]+R*.8} ${p[1]-R*.75}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`;
+  let fr=L(A,C)+L(A,T,c,8);
+  if(b.type==='lipat')fr+=L(C,T)+L([F[0],F[1]+4],[C[0]+4,C[1]-26],c,20)+`<path d="M338 226v30" stroke="#fff" stroke-width="7"/>`;
+  else if(b.type==='bandar'||b.type==='mini')fr+=L(C,T)+L(F,C,c,12)+`<path d="M${H[0]+4} ${H[1]+14}Q345 ${C[1]-55} ${(T[0]+C[0])/2} ${(T[1]+C[1])/2}" stroke="${c}" stroke-width="10" fill="none"/>`;
+  else fr+=L(C,T)+L(F,C,c,mt?16:11)+L(T,[H[0]+2,H[1]+8],c,mt?14:10)+(b.type==='klasik'?L([T[0]+6,T[1]+24],F,c,8):'');
+  const bars={lumba:`M${H}l4-22l34-2q22 4 18 24q-4 18-26 16`,mtb:`M${H}l-6-28l-14-4m14 4l22-4`,klasik:`M${H}l-6-34q-30-8-58 8`,bandar:`M${H}l-6-40q-28-6-48 10`,elektrik:`M${H}l-6-28l-14-4m14 4l22-4`,lipat:`M${H}l-14-62l-22 0`,mini:`M${H}l-10-52l-26 2`}[b.type];
+  const seat=bad('sadel')?`<g transform="rotate(24 ${P})"><path d="M${P[0]-38} ${P[1]-10}q18-10 34-2l8 10l8-9q20 2 30 9q-32 12-52 8q-20 2-28-16z" fill="#6d4a3a"/><path d="M${P[0]-6} ${P[1]-8}l10 12l6-10" stroke="#ffc93c" stroke-width="5" fill="none"/></g>`:
+    `<path d="M${P[0]-38} ${P[1]-12}q22-10 40 0q16 4 34 6q4 8-8 8q-30 0-40 6q-22 4-26-20z" fill="#39231c"/>`;
+  const chain=bad('rantai')?`<path d="M${A[0]} ${A[1]-9}L${C[0]-30} ${C[1]-14}M${A[0]+20} ${A[1]+16}q30 58 58 30q18-14 34 14" fill="none" stroke="#394448" stroke-width="5" stroke-dasharray="5 3"/>`:
+    `<path d="M${A[0]} ${A[1]-10}L${C[0]} ${C[1]-24}M${A[0]} ${A[1]+10}L${C[0]} ${C[1]+24}" stroke="#394448" stroke-width="5" stroke-dasharray="5 3"/>`;
+  const ped=bad('pedal')?`<path d="M${C}l24 30" stroke="#707f82" stroke-width="8" stroke-linecap="round"/><rect x="${C[0]+34}" y="336" width="36" height="11" rx="3" fill="#25303a" transform="rotate(-14 ${C[0]+50} 342)"/>`:
+    `<path d="M${C}l24 34" stroke="#707f82" stroke-width="8" stroke-linecap="round"/><rect x="${C[0]+8}" y="${C[1]+31}" width="36" height="10" rx="3" fill="#25303a"/>`;
+  const brk=bad('brek')?`<path d="M${H[0]+4} ${H[1]}q60-20 44 30q-10 30 26 26" fill="none" stroke="#25303a" stroke-width="4"/><rect x="${B[0]+14}" y="${B[1]-R-14}" width="22" height="11" rx="3" fill="#d93a2b" transform="rotate(40 ${B[0]+24} ${B[1]-R})"/>`:
+    `<path d="M${H[0]+4} ${H[1]}q32 0 20 38" fill="none" stroke="#25303a" stroke-width="3"/><rect x="${B[0]-28}" y="${B[1]-R-6}" width="22" height="12" rx="3" fill="#25303a"/>`;
+  const extra=(['bandar','klasik'].includes(b.type)?fender(A)+fender(B):'')+(b.type==='bandar'?`<path d="M426 104h66l-9 48h-48z" fill="#c98d4a" stroke="#7d4f22" stroke-width="4"/><path d="M430 120h58M433 136h52M448 104l3 48M470 104l-3 48" stroke="#7d4f22" stroke-width="3"/>`:'')+(b.type==='klasik'?`<path d="M${A[0]-52} ${A[1]-R-14}h100M${A[0]-40} ${A[1]-R-14}L${A}" stroke="#25303a" stroke-width="6" fill="none"/><circle cx="430" cy="150" r="14" fill="#f3e6c4" stroke="#25303a" stroke-width="4"/>`:'');
+  const bat=b.type==='elektrik'?`<path d="M${F[0]-28} ${F[1]+24}L${C[0]+34} ${C[1]-24}" stroke="#25303a" stroke-width="26" stroke-linecap="round"/><path d="M345 226l-6 14h12l-6 14" stroke="#ffc93c" stroke-width="5" fill="none"/><circle cx="${A[0]}" cy="${A[1]}" r="22" fill="#25303a"/>`:'';
+  const hots=o.hot?f.map(k=>{const[x,y]=hub[k](g);return`<g class="hot" data-a="fix" data-v="${k}"><circle cx="${x}" cy="${y}" r="30" fill="#ffc93c55" stroke="#ffc93c" stroke-width="5"/><g transform="translate(${x-13} ${y-13}) scale(1.1)">${WR}</g></g>`}).join(''):'';
+  const st=o.stand?`<path d="M${T[0]-8} ${T[1]-14}L215 60V372M160 376h112" stroke="#25303a" stroke-width="13" stroke-linecap="round" fill="none"/><rect x="${T[0]-26}" y="${T[1]-24}" width="42" height="22" rx="5" fill="#d93a2b"/>`:'';
+  return`<svg viewBox="${o.stand?'20 34 560 352':'30 70 540 290'}" role="${o.hot?'group':'img'}" aria-label="${TYPES[b.type].n}">${o.stand?'<ellipse cx="300" cy="372" rx="240" ry="12" fill="#0003"/>':''}${st}${wheel(A)}${wheel(B,1)}${L(H,F,c,14)}${L(F,B,mt?'#25303a':c,mt?14:9)}${L(T,P,'#aebcbd',8)}${chain}${fr}${bat}<circle cx="${C[0]}" cy="${C[1]}" r="24" fill="none" stroke="#707f82" stroke-width="7"/>${extra}<path d="${bars}" fill="none" stroke="#707f82" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>${seat}${ped}${brk}${hots}</svg>`}
+const WR='<path d="M20 2a7 7 0 0 0-8 9L2 21l3 3 10-10a7 7 0 0 0 8-9l-4 4-3-3z" fill="#10302f"/>';
+const ICON={tayar:'<circle cx="20" cy="20" r="14" fill="none" stroke="#25303a" stroke-width="6"/><path d="M20 26v8" stroke="#d93a2b" stroke-width="4"/>',rantai:'<path d="M5 14h30M5 26h30" stroke="#707f82" stroke-width="8" stroke-dasharray="7 3"/>',rim:'<circle cx="20" cy="20" r="16" fill="none" stroke="#707f82" stroke-width="4"/><path d="M20 4v32M4 20h32M9 9l22 22M31 9L9 31" stroke="#707f82" stroke-width="2"/>',brek:'<rect x="5" y="8" width="11" height="24" rx="3" fill="#25303a"/><rect x="24" y="8" width="11" height="24" rx="3" fill="#d93a2b"/>',sadel:'<path d="M3 12q10-6 18 0l16 4q0 5-8 5q-9 0-12 5q-13 0-14-14z" fill="#39231c"/><path d="M18 24v11" stroke="#707f82" stroke-width="5"/>',pedal:'<path d="M4 6l16 20" stroke="#707f82" stroke-width="6"/><rect x="11" y="23" width="26" height="9" rx="3" fill="#25303a"/>'};
+const icon=k=>`<svg class="ic" viewBox="0 0 40 40" aria-hidden="true">${ICON[k]}</svg>`;
+function face(l,mood=1){const[sk,h,sh]=l,skin=['#f2c79c','#d79a68','#a96d42','#7c4a2d'][sk],top=['#d93a2b','#2d63b8','#ffc93c','#f4f0e2','#7b4fa3'][sh];
+  const hair=['<path d="M27 42q-4-30 23-30t23 30q-6-14-12-15q-18 4-34 15z" fill="#241a17"/>',`<path d="M22 78q-6-66 28-66t28 66q-10 10-28 10t-28-10z" fill="${['#2d63b8','#d85c8a','#1d8a86','#e8742c','#7b4fa3'][sh]}"/>`,'<path d="M28 28l3-17h38l3 17z" fill="#16191c"/>','<path d="M26 32q2-20 24-20t24 20l14 4q-2 5-14 3H26z" fill="#d93a2b"/>','<path d="M24 60q-8-48 26-48t26 48l-8 4V34q-20 2-30-6l-6 36z" fill="#241a17"/>'][h];
+  return`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M10 100q2-26 40-26t40 26z" fill="${top}"/>${h===1?hair:''}<ellipse cx="50" cy="44" rx="${h===1?19:23}" ry="${h===1?23:27}" fill="${skin}"/>${h===1?'':hair}<circle cx="42" cy="44" r="3" fill="#10302f"/><circle cx="59" cy="44" r="3" fill="#10302f"/><path d="M42 ${mood>.5?55:59}q8 ${mood>.5?8:mood>.25?0:-7} 17 0" fill="none" stroke="#10302f" stroke-width="3" stroke-linecap="round"/></svg>`}
+const worker=(w,c='')=>`<svg class="${c}" viewBox="4 6 92 180" aria-hidden="true"><path d="M28 140h20v38H28zM52 140h20v38H52z" fill="#25303a"/><path d="M22 174h27v10H22zM51 174h27v10H51z" fill="#d93a2b"/><svg x="0" y="0" width="100" height="100">${face(w.look)}</svg><path d="M10 99h80l-6 46H16z" fill="${['#d93a2b','#2d63b8','#ffc93c','#f4f0e2','#7b4fa3'][w.look[2]]}"/><path d="M28 88h44v58H28z" fill="#0b4a4c"/><path d="M38 112h24v16H38z" fill="#1d8a86"/><path d="M52 104v18" stroke="#dfe7e6" stroke-width="5" stroke-linecap="round"/></svg>`;
+const crewHtml=()=>S.staff.length?`<div id="crew" class="${S.phase==='buka'?'on':''}">${S.staff.map(w=>`<div class="wk">${worker(w)}<span>${w.name}</span></div>`).join('')}</div>`:'';
+let bgN=-1;const drawBg=()=>{if(bgN!==S.stage){bgN=S.stage;$('bg').innerHTML=SCENES[bgN]}};
+
+/* ---------- Paparan ---------- */
+function keep(el,html){const a=document.activeElement,k=el.contains(a)&&a.dataset.a?[a.dataset.a,a.dataset.v]:null;el.innerHTML=html;
+  if(k)[...el.querySelectorAll('[data-a]')].find(e=>e.dataset.a===k[0]&&e.dataset.v===k[1])?.focus()}
+function render(){
+  drawBg();$('money').textContent=rm(S.money);$('rep').textContent=S.rep.toFixed(1)+' / 5';$('dayn').textContent='Hari '+S.day;$('sign').textContent=S.name;
+  $('open').hidden=S.phase!=='pagi';$('open').textContent=fac()?'Mula operasi':S.stage?'Buka kedai':'Mula kerja';$('fast').textContent=S.fast?'Laju 2x':'Laju 1x';
+  const go=st(),ok=goalOk(),nd=go.need,gl=$('goal');gl.className=ok?'ok':'';
+  gl.innerHTML=`<b>Peringkat ${S.stage+1}/5: ${go.n}</b><br>${S.stage<4?ok?`Sasaran tercapai! Naik ke ${STAGES[S.stage+1].n}`:`Sasaran: ${rm(go.cost)} tunai, ${Math.min(S[nd[0]],nd[1])}/${nd[1]} ${nd[2]}`:S.won?'Anda jutawan basikal':'Sasaran: tunai '+rm(JUTA)}<span class="bar" style="display:${ok?'none':'block'}"><i id="gb"></i></span>`;
+  if(ok&&S.stage<4&&!S.told){S.told=true;ding();toast('Sasaran tercapai! Buka Naik taraf untuk ke peringkat seterusnya.')}$('snd').textContent=S.mute?'Bunyi: tutup':'Bunyi: buka';
+  const j=S.job;
+  const jobHtml=fac()?linesHtml():j?`${bike(j.bike,{stand:1,hot:1})}<div id="job">${j.bike.faults.length?j.bike.faults.map(k=>`<button class="go" data-a="fix" data-v="${k}">${PARTS[k].bad} · ${S.parts[k]?S.parts[k]+' stok':'stok habis'}</button>`).join(''):`<button class="go" data-a="deliver">${j.cust?'Serah kepada '+j.cust.name:'Simpan di rak'}</button>`}${j.bike.faults.length?`<button data-a="deliver">${j.cust?'Pulangkan awal':'Turunkan'}</button>`:''}${j.cust?`<p style="flex-basis:100%;max-width:420px">${j.cust.name} menunggu<span class="bar" style="display:block"><i id="jb"></i></span></p>`:''}</div>`
+   :`<svg viewBox="20 34 560 352" aria-hidden="true"><ellipse cx="240" cy="376" rx="110" ry="9" fill="#0003"/><path d="M300 110H215M215 60V372M160 376h112" stroke="#25303a" stroke-width="13" stroke-linecap="round"/><rect x="288" y="98" width="42" height="24" rx="5" fill="#d93a2b"/></svg><div id="job"><p>${S.phase==='pagi'?`Beli stok, kemudian tekan ${S.stage?'Buka kedai':'Mula kerja'}.`:'Dirian kosong. Pilih pelanggan di bawah.'}</p></div>`;
+  keep($('stand'),fac()?jobHtml+crewHtml():crewHtml()+jobHtml);
+  keep($('queue'),S.queue.length?S.queue.map(c=>`<button class="cust" data-a="cust" data-v="${c.id}">${face(c.look,c.p/c.max)}<span>${c.name}</span><span>${c.order?c.order.n+' unit':c.bike?'Baiki':'Beli'}</span><span class="bar"><i id="q${c.id}"></i></span></button>`).join(''):`<p>${S.phase==='buka'?(S.t>=DAY?'Sudah tutup. Siapkan kerja terakhir.':fac()?'Menunggu pesanan pengedar':'Menunggu pelanggan seterusnya'):'Mula jam 9 pagi'}</p>`);
+  document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===tab);if(['rak','beli'].includes(b.dataset.v))b.textContent=b.dataset.v==='rak'?(fac()?'Pesanan':S.stage?'Rak basikal':'Stok'):fac()?'Model':'Pembekal'});
+  keep($('panel'),(fac()?FPANEL:PANEL)[tab]());live()}
+const stars=n=>`<span aria-label="${n} bintang">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span>`;
+function stafHtml(){const mx=CREW[S.stage],full=S.staff.length>=mx;return`<h2>Pasukan anda ${S.staff.length}/${mx}</h2><p class="note">Gaji dibayar pada akhir hari. Had pekerja bertambah setiap peringkat.</p>${S.staff.map(w=>`<div class="row">${worker(w,'wf')}<div>${w.name}, ${ROLES[w.role].n}<small>${stars(w.skill)} · ${rm(pay(w))} sehari</small><small>${ROLES[w.role].d}</small></div><div class="acts"><button data-a="train" data-v="${w.id}" ${w.skill>4||S.money<pay(w)*4?'disabled':''}>${w.skill>4?'Pakar':'Latih '+rm(pay(w)*4)}</button><button data-a="fire" data-v="${w.id}">Henti</button></div></div>`).join('')||'<p class="row">Anda masih bekerja seorang diri.</p>'}
+  <h2>Pemohon hari ini</h2>${full?'<p class="note">Pasukan sudah penuh untuk peringkat ini.</p>':''}${S.apply.map(w=>`<div class="row">${worker(w,'wf')}<div>${w.name}, ${ROLES[w.role].n}<small>${stars(w.skill)} · ${rm(pay(w))} sehari</small><small>${ROLES[w.role].d}</small></div><button class="go" data-a="hire" data-v="${w.id}" ${full?'disabled':''}>Ambil</button></div>`).join('')||'<p class="row">Tiada pemohon lagi. Cuba esok pagi.</p>'}`}
+/* Kerja automatik pekerja; memulangkan true jika paparan perlu dilukis semula */
+function crew(dt){const t=S.ht,due=(k,sec)=>{t[k]=(t[k]||0)+dt*power(k);if(t[k]<sec)return false;t[k]=0;return true};let d=false;
+  if(!fac()){
+    if(S.job&&!G&&power('mekanik')&&due('mekanik',18)){const k=S.job.bike.faults.find(k=>S.parts[k]);if(k){done(k,.6+.07*Math.max(...S.staff.filter(w=>w.role==='mekanik').map(w=>w.skill)));toast(`Mekanik siap: ${PARTS[k].job.toLowerCase()}.`);d=true}}
+    if(power('stok')&&due('stok',5))for(const k in PARTS)if(S.parts[k]<2&&S.money>=PARTS[k].cost){S.money-=PARTS[k].cost;S.log.parts+=PARTS[k].cost;S.parts[k]++;d=true}
+    const c=S.queue.find(c=>c.want),b=c&&ready().find(b=>b.type===c.want);
+    if(b&&!G&&power('jurujual')&&due('jurujual',14)){sale={c,bike:b.id};sell(Math.round(limit()*Math.min(1,.8+.02*power('jurujual'))/5)*5)}}
+  else{
+    const l=S.lines.find(l=>l.broken);if(l&&!G&&power('juruteknik')&&due('juruteknik',14)){l.broken=false;toast('Juruteknik telah membaiki mesin.');d=true}
+    const o=power('pemasaran')&&S.orders.find(o=>stockOf(o.type)>=o.n);if(o&&!G)ACT.ship(o.id)}
+  return d}
+const PANEL={
+  staf:stafHtml,
+  rak(){const n=rack();return`${S.stage?`<h2>Rak basikal ${S.bikes.length}/${n}</h2><p class="note">Basikal yang siap boleh dijual apabila pembeli datang.</p>${S.bikes.map(b=>{const on=S.job&&S.job.bike.id===b.id;return`<div class="row">${bike(b)}<div>${TYPES[b.type].n}<small>${b.faults.length?b.faults.map(k=>PARTS[k].bad).join(', '):(b.used?'Terpakai, siap':'Baharu')+' · nilai '+rm(value(b))}</small></div><div class="acts">${on?'Di dirian':b.faults.length?`<button data-a="mount" data-v="${b.id}" ${S.job?'disabled':''}>Baiki</button>`:'Sedia dijual'}</div></div>`}).join('')||'<p class="row">Rak kosong. Beli basikal daripada Pembekal.</p>'}`:''}
+    <h2>Stok alat ganti</h2>${Object.keys(PARTS).map(k=>`<div class="row">${icon(k)}<div>${PARTS[k].part}</div><b>${S.parts[k]}</b></div>`).join('')}`},
+  beli(){const full=S.bikes.length>=rack();return`<h2>Alat ganti</h2><p class="note">${S.phase==='buka'?'Penghantaran segera: harga naik 40% selepas jam 9.':'Harga pagi. Selepas jam 9, harga naik 40%.'}</p>${Object.entries(PARTS).map(([k,p])=>`<div class="row">${icon(k)}<div>${p.part}<small>${rm(partCost(k))} seunit · ada ${S.parts[k]}</small></div><div class="acts"><button data-a="part" data-v="${k}:1" aria-label="Beli 1 ${p.part}" ${credit(partCost(k))?'':'disabled'}>+1</button><button data-a="part" data-v="${k}:5" aria-label="Beli 5 ${p.part}" ${credit(partCost(k)*5)?'':'disabled'}>+5</button></div></div>`).join('')}
+    ${S.stage?`<h2>Basikal terpakai</h2><p class="note">Murah, tetapi perlu dibaiki dahulu. Tawaran bertukar setiap hari.</p>${S.scrap.map(b=>`<div class="row">${bike(b)}<div>${TYPES[b.type].n}<small>${b.faults.length} kerosakan · nilai siap hingga ${rm(value({...b,q:1}))}</small></div><button data-a="scrap" data-v="${b.id}" ${full||S.money<b.cost?'disabled':''}>${rm(b.cost)}</button></div>`).join('')||'<p class="row">Habis untuk hari ini.</p>'}`:'<p class="note" style="margin-top:14px">Naik ke gerai untuk mula membeli dan menjual basikal.</p>'}
+    ${S.stage>1?`<h2>Basikal baharu</h2>${full?'<p class="note">Rak penuh. Jual dahulu atau besarkan rak.</p>':''}${SHOP.map((k,i)=>[k,TYPES[k],i]).map(([k,t,i])=>`<div class="row">${bike({type:k,color:COLORS[i]})}<div>${t.n}<small>Harga pasaran ${rm(t.mkt)}</small></div><button data-a="bike" data-v="${k}" ${full||S.money<t.buy?'disabled':''}>${rm(t.buy)}</button></div>`).join('')}`:''}`},
+  naik(){return goalHtml()+`<h2>Peralatan</h2>${Object.entries(UPS).filter(([k,u])=>u.s<=S.stage).map(([k,u])=>upRow(k,u,S.up[k],'up',u.c.length)).join('')}`}};
+const upRow=(k,u,l,a,max)=>{const c=u.c[l];return`<div class="row"><div>${u.n}<small>${u.d}</small><small>Tahap ${l}/${max}</small></div>${l<max?`<button data-a="${a}" data-v="${k}" ${S.money<c?'disabled':''}>${rm(c)}</button>`:'<b>Penuh</b>'}</div>`};
+function goalHtml(){const n=st().need,nx=STAGES[S.stage+1];
+  if(!nx)return`<h2>Sasaran akhir: jutawan</h2><p class="note">${S.won?'Tercapai! Teruskan membesarkan empayar anda.':'Kumpul tunai '+rm(JUTA)+'. Kini '+rm(S.money)+'.'}</p>`;
+  const ok=goalOk();return`<h2>Seterusnya: ${nx.n}</h2><p class="note">${nx.d}</p><p style="margin:10px 0">Kos pindah ${rm(st().cost)} · ${Math.min(S[n[0]],n[1])}/${n[1]} ${n[2]}</p><button class="go" data-a="advance" ${ok&&S.phase==='pagi'?'':'disabled'}>Naik ke ${nx.n}</button>${ok&&S.phase!=='pagi'?'<p class="note" style="margin-top:8px">Boleh pindah esok pagi, sebelum mula kerja.</p>':''}`}
+
+/* ---------- Kilang ---------- */
+function linesHtml(){const one=S.lines.length===1;return`<div id="lines" class="${one?'bikes-1':S.lines.length>2?'many':''}">${S.lines.map((l,i)=>`<div class="line ${l.broken?'rosak':''}"><div class="belt"><div id="lb${i}">${bike({type:l.type,color:l.color})}</div></div><div class="acts"><span>${TYPES[l.type].n}<br><span id="ls${i}"></span></span>${l.broken?`<button class="bad" data-a="mesin" data-v="${i}">Baiki mesin</button>`:`<button data-a="line" data-v="${i}">Tukar model</button>`}</div></div>`).join('')}</div>`}
+const FPANEL={
+  staf:stafHtml,
+  rak(){return`<h2>Pesanan aktif ${S.orders.length}/5</h2>${S.orders.map(o=>`<div class="row">${bike({type:o.type,color:'#2d63b8'})}<div>${o.name}<small>${TYPES[o.type].n}, siap: <b id="os${o.id}"></b></small><small>${o.due<=S.day?'Tamat hari ini':'Tamat hari '+o.due} · ${rm(o.pay)}</small></div><button class="go" id="ob${o.id}" data-a="ship" data-v="${o.id}">Hantar</button></div>`).join('')||'<p class="row">Tiada pesanan. Terima pengedar yang datang di bawah barisan pengeluaran.</p>'}
+    <h2>Stok siap</h2>${S.models.map(k=>`<div class="row">${bike({type:k,color:'#2d63b8'})}<div>${TYPES[k].n}<small><b id="sk-${k}"></b> unit · kos bahan ${rm(unitCost(k))}</small></div><button data-a="clear" data-v="${k}" id="sc-${k}">Lelong semua</button></div>`).join('')}<p class="note" style="margin-top:8px">Lelongan membayar harga kos bahan sahaja.</p>`},
+  beli(){return`<h2>Model jenama anda</h2><p class="note">Model lebih canggih memberi untung lebih tinggi. Pengedar hanya memesan model yang sudah dibangunkan.</p>${Object.entries(MODELS).map(([k,m])=>{const own=S.models.includes(k);return`<div class="row">${bike({type:k,color:'#d93a2b'})}<div>${TYPES[k].n}<small>Bahan ${rm(unitCost(k))} · borong sekitar ${rm(wholesale(k))}</small><small>${unitTime(k).toFixed(1)} saat setiap ${st().batch>1?st().batch+' unit':'unit'}</small></div>${own?'<b>Aktif</b>':`<button data-a="model" data-v="${k}" ${S.money<m.rd?'disabled':''}>${rm(m.rd)}</button>`}</div>`}).join('')}`},
+  naik(){return goalHtml()+`<h2>Operasi</h2>${Object.entries(FUPS).map(([k,u])=>upRow(k,u,S.fup[k],'fup',k==='lini'?st().lines-1:u.c.length)).join('')}<p class="note" style="margin-top:12px">Kos tetap sehari: sewa ${rm(rent())}, gaji ${rm(wage())}.</p>`}};
+const wholesale=k=>TYPES[k].mkt*MODELS[k].pr*(1+.1*S.fup.jenama)*(1+.02*power('pemasaran'));
+const newLine=()=>({type:S.models[S.models.length-1],color:pick(COLORS.slice(0,3)),p:0,on:false,broken:false,boost:0});
+function dealer(){const type=pick(S.models),n=Math.max(2,Math.round(dayCap(type)*rnd(.09,.24))),price=wholesale(type)*rnd(.92,1.1),max=45;
+  S.queue.push({id:S.id++,name:pick(DEALERS[S.stage-3].filter(n=>!S.queue.some(q=>q.name===n))),look:[Math.random()*4|0,Math.random()*5|0,Math.random()*5|0],p:max,max,
+    order:{n,type,pay:Math.round(n*price/10)*10,due:S.day+(Math.random()<.5?1:2)}});ding()}
+function openDealer(c,msg){const o=c.order,full=S.orders.length>=5,gain=o.pay-o.n*unitCost(o.type);
+  show(`<h2 id="dt">${c.name}</h2><p class="say" role="status">${msg||`Kami mahu ${o.n} unit ${TYPES[o.type].n.toLowerCase()} sebelum hari ${o.due} tamat.`}</p>${bike({type:o.type,color:'#2d63b8'})}<dl><dt>Bayaran</dt><dd>${rm(o.pay)}</dd><dt>Untung selepas bahan</dt><dd>${rm(gain)}</dd><dt>Stok anda sekarang</dt><dd>${stockOf(o.type)} unit</dd><dt>Kapasiti sehari, semua barisan</dt><dd>${Math.round(dayCap(o.type))} unit</dd></dl>${full?'<p>Senarai pesanan penuh. Hantar satu pesanan dahulu.</p>':''}<div class="foot"><button class="go" data-a="take" data-v="${c.id}" ${full?'disabled':''}>Terima</button><button data-a="more" data-v="${c.id}" ${c.asked||full?'disabled':''}>Minta 10% lagi</button><button data-a="refuse" data-v="${c.id}">Tolak</button><button data-a="close">Nanti dulu</button></div>`)}
+function produce(dt){let dirty=false;const b=st().batch;
+  S.lines.forEach(l=>{if(l.broken)return;
+    if(!l.on){const c=unitCost(l.type)*b;if(!credit(c)){l.wait=true;return}l.wait=false;l.on=true;S.money-=c;S.log.parts+=c}
+    l.boost=Math.max(0,l.boost-dt);l.p+=dt*(l.boost?1.5:1)/unitTime(l.type);
+    if(l.p>=1){l.p=0;l.on=false;S.stock[l.type]=stockOf(l.type)+b;S.made+=b;S.log.made+=b}
+    if(Math.random()<dt/110){l.broken=true;bad();toast('Mesin rosak! Tekan Baiki mesin.');dirty=true}});
+  $('money').textContent=rm(S.money);return dirty}
+function millionaire(){S.won=true;save();cash();render();show(`<h2 id="dt">Anda jutawan basikal!</h2>${bike({type:'lumba',color:'#ffc93c'})}<p>Dari depan rumah ke kilang sendiri dalam ${S.day} hari. ${esc(S.name)} telah membaiki ${S.served} basikal, menjual ${S.sold} di kedai, dan mengeluarkan ${S.made.toLocaleString('en-MY')} basikal jenama sendiri.</p><div class="foot"><button class="go" data-a="close">Terus berniaga</button></div>`)}
+function live(){const m=Math.min(540,S.t/DAY*540),h=9+(m/60|0);$('time').textContent=S.phase==='pagi'?'Pagi':`${h>12?h-12:h}:${String((m%60/10|0)*10).padStart(2,'0')} ${h<12?'pagi':h<13?'t.hari':'ptg'}`;
+  $('clock').firstElementChild.style.width=S.t/DAY*100+'%';
+  const b=(e,r)=>{if(e){e.style.width=clamp(r*100,0,100)+'%';e.className=r<.3?'low':''}};
+  S.queue.forEach(c=>b($('q'+c.id),c.p/c.max));
+  const n=st().need,gb=$('gb');if(gb)gb.style.width=clamp((Math.min(1,S.money/st().cost)+(n?Math.min(1,S[n[0]]/n[1]):Math.min(1,S.money/st().cost)))*50,0,100)+'%';
+  if(fac()){S.lines.forEach((l,i)=>{const e=$('lb'+i);if(!e)return;e.style.setProperty('--p',l.p.toFixed(3));$('ls'+i).textContent=l.broken?'Rosak':l.wait?'Tunai tidak cukup':S.phase!=='buka'?'Berhenti':l.boost?'Laju!':'Berjalan'});
+    S.orders.forEach(o=>{const e=$('os'+o.id);if(e){e.textContent=Math.min(o.n,stockOf(o.type))+'/'+o.n;$('ob'+o.id).disabled=stockOf(o.type)<o.n}});S.models.forEach(k=>{const e=$('sk-'+k);if(e){e.textContent=stockOf(k);$('sc-'+k).disabled=!stockOf(k)}})}
+  if(S.job?.cust)b($('jb'),S.job.cust.p/S.job.cust.max)}
+
+/* ---------- Dialog ---------- */
+const D=$('dlg');let lock=false;
+function show(html,locked=false){lock=locked;D.innerHTML=html;if(!D.open)D.showModal()}
+function hide(){stopGame();sale=null;lock=false;if(D.open)D.close()}
+D.addEventListener('cancel',e=>{e.preventDefault();if(!lock)hide()});
+
+/* ---------- Pelanggan ---------- */
+const credit=c=>S.money-c>=-st().credit;
+function spawn(){if(fac())return dealer();const stock=ready(),buyer=S.stage>0&&Math.random()<(stock.length?.38:.12)&&S.queue.length+S.log.done>0,max=58*(1+.3*S.up.bangku);
+  const type=pick(S.stage<2?['mini','bandar','lipat','klasik']:SHOP);
+  const name=pick(NAMES.filter(n=>!S.queue.some(q=>q.name===n)&&!S.staff.some(w=>w.name===n)&&S.job?.cust?.name!==n)),c={id:S.id++,name,look:lookFor(name),p:max,max};
+  if(buyer){c.want=stock.length&&Math.random()<.75?pick(stock).type:type;c.wtp=rnd(.92,1.3);c.tries=0}
+  else c.bike={id:S.id++,type,color:pick(COLORS),faults:faults(S.day===1?1:1+(Math.random()*(S.stage<1?2:3)|0)),qs:[]};
+  S.queue.push(c);ding()}
+const fee=(k,type)=>PARTS[k].fee*(TYPES[type].mkt>800?1.3:1)*st().mult;
+const budget=c=>Math.round(TYPES[c.want].mkt*c.wtp*.93/10)*10;
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+function openCust(c){if(c.order)return openDealer(c);
+  if(c.bike){const f=c.bike.faults,tot=f.reduce((a,k)=>a+fee(k,c.bike.type),0);
+    show(`<h2 id="dt">${c.name}</h2><p class="say">${f.length>1?'Basikal saya ada beberapa masalah.':'Boleh tolong tengok basikal saya?'} ${cap(f.map(k=>PARTS[k].bad.toLowerCase()).join(', '))}.</p>${bike(c.bike)}<p>Bayaran hingga <b>${rm(tot)}</b>, ditambah tip jika kerja kemas.</p>${S.job?'<p>Dirian sedang digunakan. Siapkan kerja itu dahulu.</p>':''}<div class="foot"><button class="go" data-a="accept" data-v="${c.id}" ${S.job?'disabled':''}>Terima kerja</button><button data-a="refuse" data-v="${c.id}">Tolak</button><button data-a="close">Nanti dulu</button></div>`)}
+  else{const st=ready();sale={c,bike:(st.find(b=>b.type===c.want)||st[0])?.id,msg:`Saya cari ${TYPES[c.want].n.toLowerCase()}. Bajet sekitar ${rm(budget(c))}.`};
+    if(sale.bike)sale.price=ask();drawSale()}}
+const sb=()=>S.bikes.find(b=>b.id===sale.bike);
+const ask=()=>Math.round(value(sb())*1.05/5)*5;
+const limit=()=>{const b=sb(),c=sale.c;return Math.min(value(b)*c.wtp*(b.type===c.want?1:.8),TYPES[c.want].mkt*c.wtp*1.02)};
+function drawSale(){const c=sale.c,st=ready();
+  show(`<h2 id="dt">${c.name}</h2><p class="say" role="status">${sale.msg}</p>${st.length?`<div class="pick">${st.map(b=>`<button data-a="spick" data-v="${b.id}" aria-pressed="${b.id===sale.bike}">${bike(b)}${TYPES[b.type].n}${b.used?' (terpakai)':''}<br>modal ${rm(b.cost)}</button>`).join('')}</div>
+  <label for="price">Harga anda: <b class="num" id="pv" style="font-size:24px">${rm(sale.price)}</b></label><input type="range" id="price" min="${Math.round(value(sb())*.5/5)*5}" max="${Math.round(value(sb())*1.6/5)*5}" step="5" value="${sale.price}">
+  <div class="foot"><button class="go" data-a="offer">Tawarkan harga</button>${sale.counter?`<button data-a="deal">Setuju ${rm(sale.counter)}</button>`:''}<button data-a="refuse" data-v="${c.id}">Tamatkan</button></div>`
+  :`<p>Tiada basikal yang siap dijual di rak.</p><div class="foot"><button data-a="refuse" data-v="${c.id}">Minta maaf</button><button data-a="close">Suruh tunggu</button></div>`}`)}
+const pricey=()=>{const p=sale.price,l=limit(),c=sale.c;
+  if(p<=l)return sell(p);
+  c.tries++;bad();
+  if(c.tries>=4||p>l*1.45&&c.tries>1){hide();leave(c,-.05,`${c.name} tidak setuju dengan harga dan pergi.`);return}
+  sale.counter=p<l*1.3?Math.round(l*(.86+c.tries*.04)/5)*5:0;
+  sale.msg=(sb().type!==c.want?`Saya sebenarnya mahu ${TYPES[c.want].n.toLowerCase()}. `:'')+(sale.counter?`Mahal sedikit. Kalau ${rm(sale.counter)}, saya ambil.`:'Terlalu mahal. Boleh kurang banyak lagi?');drawSale()};
+function sell(p){const c=sale.c,b=sb();S.money+=p;S.log.sales+=p;S.log.sold++;S.sold++;S.bikes=S.bikes.filter(x=>x!==b);S.queue=S.queue.filter(x=>x!==c);rep(p<value(b)*.95?.12:.06);hide();cash();toast(`${TYPES[b.type].n} terjual ${rm(p)}. Untung ${rm(p-b.cost)} sebelum alat ganti.`);save();render()}
+function leave(c,d,m){S.queue=S.queue.filter(x=>x!==c);rep(d);if(d<=-.1)S.log.lost++;toast(m);save();render()}
+
+/* ---------- Kerja membaiki ---------- */
+function fix(k){const j=S.job;if(!j||!j.bike.faults.includes(k))return;
+  if(!S.parts[k]){show(`<h2 id="dt">${PARTS[k].part} habis</h2><p>Pembekal boleh hantar satu sekarang dengan harga ${rm(partCost(k))}.</p>${credit(partCost(k))?'':'<p>Kredit pembekal sudah penuh.</p>'}<div class="foot"><button class="go" data-a="rush" data-v="${k}" ${credit(partCost(k))?'':'disabled'}>Beli dan pasang</button><button data-a="close">Batal</button></div>`);return}
+  startGame(k)}
+function done(k,q){const j=S.job;if(!j||!j.bike.faults.includes(k))return;S.parts[k]--;j.bike.faults=j.bike.faults.filter(x=>x!==k);(j.bike.qs=j.bike.qs||[]).push([k,q]);
+  if(!j.bike.faults.length&&!j.cust)j.bike.q=clamp(.62+.38*avg(j.bike.qs),.6,1);save()}
+const avg=a=>a.length?a.reduce((s,x)=>s+x[1],0)/a.length:0;
+function deliver(){const j=S.job;if(!j)return;S.job=null;S.help=0;
+  if(!j.cust){toast(j.bike.faults.length?'Basikal disimpan semula di rak.':`Siap dibaik pulih. Nilai kini ${rm(value(j.bike))}.`);save();render();return}
+  const q=avg(j.bike.qs),n=j.bike.faults.length;let pay=j.bike.qs.reduce((s,[k,x])=>s+fee(k,j.bike.type)*(.6+.4*x),0);
+  const tip=!n&&q>.85?pay*.15*(j.cust.p/j.cust.max):0;pay=Math.round(pay+tip);
+  S.money+=pay;S.log.repair+=pay;S.log.done++;S.served++;rep(n?-.12*n:(q-.55)*.3);
+  if(pay)cash();toast(n?`${j.cust.name} kecewa, ${n} kerosakan belum dibaiki. Bayaran ${rm(pay)}.`:`${j.cust.name}: ${q>.85?'Kemas betul kerja ini!':q>.6?'Terima kasih, boleh jalan.':'Hmm, masih berbunyi sikit.'} Bayaran ${rm(pay)}${tip>=1?', termasuk tip '+rm(tip):''}.`);
+  save();render()}
+
+/* ---------- Permainan mini ---------- */
+const zone=()=>.15+.05*S.up.alat;
+function startGame(k,line=-1){const w=zone();G={k,w,t:0,q:[],line};
+  const head=(d)=>`<h2 id="dt">${line<0?PARTS[k].job:'Baiki mesin'}</h2><p>${d}</p>`,quit='<div class="foot"><button data-a="close">Batal</button></div>';
+  if(k==='tayar'){G.z=.62;G.p=0;show(head('Tahan butang untuk mengepam. Lepaskan apabila tekanan masuk zon hijau.')+`<div class="gauge"><b style="left:${G.z*100}%;width:${w*100}%"></b><i id="nd"></i></div><button class="go big" id="hold">Tahan untuk pam</button>`+quit)}
+  if(k==='rantai'||k==='brek'){G.rounds=k==='rantai'?3:2;G.z=rnd(.15,.8-w);show(head('Tekan butang apabila jarum berada dalam zon hijau.')+`<div class="gauge"><b id="zn"></b><i id="nd"></i></div><button class="go big" id="hit">Ketatkan</button><p id="gm" role="status" style="margin-top:10px"></p>`+quit);aim()}
+  if(k==='pedal'){G.p=0;show(head('Tekan berulang kali untuk memutar sepana sebelum masa tamat.')+`<svg viewBox="0 0 300 150"><circle cx="150" cy="75" r="34" fill="#707f82"/><g id="wr"><path d="M150 57l16 9v18l-16 9-16-9V66z" fill="#dfe7e6"/><rect x="164" y="66" width="125" height="18" rx="9" fill="#d93a2b"/></g></svg><div class="gauge"><b id="fl" style="left:0"></b></div><p>Masa: <span id="tm"></span></p><button class="go big" id="spin">Putar</button>`+quit)}
+  if(k==='sadel'){G.z=rnd(.2,.8);G.dir=1;show(head('Gerakkan sadel hingga anak panah selari dengan tanda pada tiang, kemudian kunci.')+`<svg viewBox="0 0 300 200"><path d="M150 40v160" stroke="#aebcbd" stroke-width="16"/><path d="M128 200v-44h44v44z" fill="#d93a2b"/><path d="M196 ${150-G.z*100}h70" stroke="#23813f" stroke-width="${8+S.up.alat*4}"/><g id="sd"><path d="M96-14q34-14 58 0l54 8q2 14-20 14q-26-2-38 10q-50 4-54-32z" fill="#39231c"/><path d="M176 0l18-8v16z" fill="#d93a2b"/></g></svg><label for="sh">Ketinggian sadel</label><input type="range" id="sh" min="0" max="100" value="${G.z>.5?5:95}"><button class="go big" id="lockb">Kunci sadel</button>`+quit)}
+  if(k==='rim'){G.n=0;let s='';for(let i=0;i<10;i++){const a=i*Math.PI/5,x=150+Math.cos(a)*112,y=150+Math.sin(a)*112;s+=`<path id="s${i}" d="M150 150L${x} ${y}" stroke="#9fb1b3" stroke-width="4"/><g class="sp" data-i="${i}" role="button" tabindex="0" aria-label="Jejari ${i+1}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="30" fill="transparent"/><circle id="n${i}" cx="${x}" cy="${y}" r="15" fill="#dfe7e6" stroke="#25303a" stroke-width="4"/></g>`}
+    show(head('Tekan jejari longgar yang menyala merah sebelum ia bertukar.')+`<svg viewBox="0 0 300 300" style="max-height:300px;touch-action:manipulation"><circle cx="150" cy="150" r="132" fill="none" stroke="#1b2326" stroke-width="14"/>${s}<circle cx="150" cy="150" r="14" fill="#5b6b6e"/></svg><p id="gm" role="status"></p>`+quit);light()}
+}
+const stopGame=()=>{G=null;held=false};
+function finish(q){const k=G.k,l=S.lines[G.line];stopGame();if(l){l.broken=false;l.boost=q>.85?20:0;save()}else done(k,q);beep(q>.85?990:q>.55?660:220,.2);const m=q>.85?'Kemas!':q>.55?'Boleh tahan.':'Kurang kemas.';hide();toast(l?q>.85?'Kemas! Barisan ini berjalan 50% lebih laju selama 20 saat.':'Mesin kembali berjalan.':`${m} Kualiti ${Math.round(q*100)}%`);render()}
+function aim(){$('zn').style.left=G.z*100+'%';$('zn').style.width=G.w*100+'%';$('gm').textContent=`Skru ${G.q.length+1} daripada ${G.rounds}`}
+function light(){if(G.n>=6)return finish(clamp(G.q.length/6,.2,1));const i=(G.i??-3)+1+(Math.random()*8|0);if(G.i!=null)$('n'+G.i).setAttribute('fill','#dfe7e6');G.i=(i+10)%10;G.n++;G.lt=0;$('n'+G.i).setAttribute('fill','#d93a2b');$('gm').textContent=`Jejari ${G.n} daripada 6`}
+const near=(p,z,w)=>p>=z&&p<=z+w?1:clamp(1-(p<z?z-p:p-z-w)*2.6,.2,.9);
+function gameTick(dt){G.t+=dt;const k=G.k;
+  if(k==='tayar'){if(held)G.p+=dt*(.28+G.p*.45);$('nd').style.left=Math.min(100,G.p*100)+'%';if(G.p>=1){finish(.2);toast('Tekanan terlebih! Kerja jadi kurang kemas.')}}
+  else if(k==='rantai'||k==='brek'){const x=G.t*(.75+.2*G.q.length)%2;G.p=x>1?2-x:x;$('nd').style.left=G.p*100+'%'}
+  else if(k==='pedal'){G.p=Math.max(0,G.p-dt*.1);const L=7;$('fl').style.width=G.p*100+'%';$('tm').textContent=Math.max(0,L-G.t).toFixed(1)+' saat';if(G.t>L)finish(clamp(G.p,.2,.9))}
+  else if(k==='sadel'){$('sd').setAttribute('transform',`translate(0 ${150-$('sh').value})`);if(G.t>12)lockSeat()}
+  else if(k==='rim'){G.lt+=dt;if(G.lt>1.15+.2*S.up.alat)light()}}
+const lockSeat=()=>finish(near($('sh').value/100,G.z-.03-.01*S.up.alat,.06+.02*S.up.alat));
+function release(){if(!held)return;held=false;if(G?.k==='tayar'&&G.p>.12)finish(near(G.p,G.z,G.w))}
+const spoke=g=>{if(G?.k==='rim'&&+g.dataset.i===G.i){G.q.push(1);beep(700+G.q.length*60);light()}else if(G)bad()};
+D.addEventListener('pointerdown',e=>{if(e.target.id==='hold'&&G)held=true;const s=e.target.closest('.sp');if(s)spoke(s)});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',release);
+D.addEventListener('contextmenu',e=>{if(G)e.preventDefault()});
+D.addEventListener('keydown',e=>{if(e.key!==' '&&e.key!=='Enter')return;if(e.target.id==='hold'&&G){e.preventDefault();held=true}const s=e.target.closest('.sp');if(s){e.preventDefault();spoke(s)}if(e.repeat&&(e.target.id==='spin'||e.target.id==='hit'))e.preventDefault()});
+addEventListener('keyup',release);
+D.addEventListener('click',e=>{if(!G)return;const id=e.target.id;
+  if(id==='hit'){const q=near(G.p,G.z,G.w);G.q.push(q);beep(q===1?880:260);if(G.q.length>=G.rounds)return finish(G.q.reduce((a,b)=>a+b)/G.q.length);G.z=rnd(.05,.95-G.w);aim()}
+  if(id==='spin'){G.p+=.085+.02*S.up.alat;beep(300+G.p*400,.05);$('wr').setAttribute('transform',`rotate(${G.p*700} 150 75)`);if(G.p>=1)finish(1)}
+  if(id==='lockb')lockSeat()});
+D.addEventListener('input',e=>{if(e.target.id==='price'){sale.price=+e.target.value;$('pv').textContent=rm(sale.price)}});
+
+/* ---------- Hari ---------- */
+function endDay(){const L=S.log,r=rent(),w=wage();S.money-=r+w;if(fac()){const late=S.orders.filter(o=>o.due<=S.day);if(late.length){S.orders=S.orders.filter(o=>o.due>S.day);rep(-.25*late.length);L.lost+=late.length}}const net=L.repair+L.sales-L.parts-L.bikes-L.ups-r-w;S.phase='tamat';S.queue=[];S.report={...L,r,w,net};save();render();report()}
+function report(){const L=S.report,broke=S.money<-st().credit;
+  const row=(n,v)=>v?`<dt>${n}</dt><dd>${v>0?'+':''}${rm(v)}</dd>`:'';
+  show(`<h2 id="dt">Tamat hari ${S.day}</h2><p>${fac()?`${L.made} basikal dikeluarkan, ${L.sold} dihantar${L.lost?`, ${L.lost} pelanggan atau pesanan terlepas`:''}`:`${L.done} basikal dibaiki, ${L.sold} dijual${L.lost?`, ${L.lost} pelanggan hilang sabar`:''}`}.</p><dl>${row('Servis',L.repair)}${row('Jualan',L.sales)}${row(fac()?'Bahan':'Alat ganti',-L.parts)}${row('Stok basikal',-L.bikes)}${row('Naik taraf dan latihan',-L.ups)}${row('Sewa',-L.r)}${row('Gaji',-L.w)}<dt class="tot num">Bersih</dt><dd class="tot num">${rm(L.net)}</dd><dt>Tunai</dt><dd>${rm(S.money)}</dd></dl>${broke?`<p class="say">Hutang melebihi ${rm(st().credit)}. Kedai terpaksa ditutup selepas ${S.day} hari, dengan ${S.served} servis dan ${S.sold} jualan.</p>`:S.money<0?`<p class="say">Anda berhutang. Kedai ditutup jika hutang melebihi ${rm(st().credit)} pada akhir hari.</p>`:''}<div class="foot"><button class="go" data-a="${broke?'reset2':'nextday'}">${broke?'Mula semula':'Hari seterusnya'}</button></div>`,true)}
+function morning(){S.phase='pagi';S.t=0;S.next=1;S.log=zero();newApply();S.scrap=[];if(S.stage&&!fac())newScrap();save();render()}
+function menu(){if(fac())return show(`<h2 id="dt">Cara mengurus pengeluaran</h2><p>1. Tekan pengedar yang datang dan pilih pesanan yang mampu disiapkan.</p><p>2. Tetapkan model pada setiap barisan supaya sepadan dengan pesanan.</p><p>3. Tekan Hantar di tab Pesanan apabila stok cukup. Pesanan lewat menjejaskan rating.</p><p>4. Baiki mesin yang rosak. Kerja kemas memberi pecutan 20 saat.</p><p>5. Ambil operator, juruteknik dan pasukan pemasaran di tab Pekerja.</p><p>6. Laburkan untung pada barisan, mesin, jenama dan model baharu.</p><div class="foot"><button class="go" data-a="close">Sambung main</button><button data-a="ask">Mula semula</button></div>`);
+  show(`<h2 id="dt">Cara bermain</h2><p>1. Waktu pagi, beli alat ganti dan basikal daripada Pembekal.</p><p>2. Mula kerja. Tekan pelanggan sebelum mereka hilang sabar.</p><p>3. Tekan bahagian rosak yang bercahaya untuk membaikinya. Kerja kemas dapat tip dan rating lebih tinggi.</p><p>4. Pembeli mahu menawar. Letak harga hampir dengan bajet mereka.</p><p>5. Ambil pekerja di tab Pekerja untuk membantu membaiki, menjual dan menjaga stok.</p><p>6. Baik pulih basikal terpakai di peringkat gerai, kemudian keluarkan jenama sendiri di bengkel dan kilang. Kumpul RM 1 juta untuk tamat sebagai jutawan.</p><p class="note">Game dijeda semasa menu ini terbuka. Kemajuan disimpan dalam browser ini.</p><div class="foot"><button class="go" data-a="close">Sambung main</button><button data-a="ask">Mula semula</button></div>`)}
+function intro(){show(`<h2 id="dt">Dari depan rumah ke jutawan</h2>${bike({type:'klasik',color:'#1d8a86',faults:[]})}<p>Anda ada peti alat lama, RM 150 dan basikal jiran yang rosak. Bina perniagaan ini sehingga memiliki kilang basikal sendiri.</p><label for="nm">Nama perniagaan</label><input type="text" id="nm" maxlength="28" value="Kedai Basikal Jaya" autocomplete="off"><div class="foot"><button class="go" data-a="start">Mula berniaga</button></div>`,true)}
+const spend=(c,cat)=>{S.money-=c;S.log[cat]+=c;beep(520)};
+const ACT={
+  tab:v=>{tab=v;render()},close:()=>{hide();render()},help:menu,sound:()=>{S.mute=!S.mute;save();render()},
+  start:()=>{S=fresh($('nm').value.trim()||'Kedai Basikal Jaya');S.seen=true;hide();morning();menu()},
+  open:()=>{if(S.phase!=='pagi')return;if(S.job&&!S.job.cust){S.job=null}S.phase='buka';S.t=0;S.next=1;ding();save();render()},
+  nextday:()=>{S.day++;hide();morning()},reset2:()=>{hide();S=fresh('Kedai Basikal Jaya');render();intro()},
+  ask:()=>show(`<h2 id="dt">Mula semula?</h2><p>Semua kemajuan ${esc(S.name)} akan dipadam.</p><div class="foot"><button class="bad" data-a="reset2">Padam dan mula semula</button><button data-a="close">Batal</button></div>`),
+  cust:v=>{const c=S.queue.find(c=>c.id==v);if(c)openCust(c)},
+  accept:v=>{const c=S.queue.find(c=>c.id==v);if(!c||S.job)return;S.queue=S.queue.filter(x=>x!==c);c.max=c.p=(60+22*c.bike.faults.length)*(1+.3*S.up.bangku);S.job={bike:c.bike,cust:c};S.help=0;hide();save();render()},
+  refuse:v=>{const c=S.queue.find(c=>c.id==v);hide();if(c)leave(c,-.03,`${c.name} pergi ke kedai lain.`)},
+  spick:v=>{sale.bike=+v;sale.counter=0;sale.price=ask();drawSale()},offer:pricey,deal:()=>sell(sale.counter),
+  fix,deliver,rush:k=>{if(!credit(partCost(k)))return;spend(partCost(k),'parts');S.parts[k]++;hide();render();startGame(k)},
+  mount:v=>{const b=S.bikes.find(b=>b.id==v);if(S.job||!b)return;S.job={bike:b,cust:null};S.help=0;save();render();if(innerWidth<861)$('scene').scrollIntoView()},
+  part:v=>{const[k,n]=v.split(':'),c=partCost(k)*n;if(!credit(c))return;spend(c,'parts');S.parts[k]+=+n;save();render()},
+  bike:k=>{const c=TYPES[k].buy;if(S.money<c||S.bikes.length>=rack())return;spend(c,'bikes');S.bikes.push({id:S.id++,type:k,color:COLORS[Object.keys(TYPES).indexOf(k)],faults:[],q:1,used:false,cost:c});save();render();toast(`${TYPES[k].n} masuk rak.`)},
+  scrap:v=>{const b=S.scrap.find(b=>b.id==v);if(!b||S.money<b.cost||S.bikes.length>=rack())return;spend(b.cost,'bikes');S.scrap=S.scrap.filter(x=>x!==b);S.bikes.push(b);save();render();toast('Masuk rak. Tekan Baiki di tab Rak basikal.')},
+  up:k=>{const c=UPS[k].c[S.up[k]];if(!c||S.money<c)return;spend(c,'ups');S.up[k]++;save();render();toast(`${UPS[k].n} kini tahap ${S.up[k]}.`)},
+  fast:()=>{S.fast=!S.fast;save();render()},
+  advance:()=>{if(!goalOk()||S.phase!=='pagi'||S.stage>3)return;S.money-=st().cost;const was=S.stage++;S.told=false;S.job=null;let extra='';
+    if(S.stage===3){const v=Math.round(S.bikes.reduce((a,b)=>a+(b.faults.length?b.cost:value(b)*.8),0));S.money+=v;S.bikes=[];S.queue=[];S.lines=[newLine()];if(v)extra=`Baki basikal di rak dijual ${rm(v)}. `;extra+='Kerja membaiki di dirian diganti dengan barisan pemasangan. ';}
+    if(S.stage===3)S.staff.forEach(w=>w.role=PROMO[w.role]);newApply();if(S.stage<3)newScrap();tab=S.stage===3?'rak':'beli';save();render();cash();
+    show(`<h2 id="dt">Selamat datang ke ${STAGES[S.stage].n}!</h2><svg viewBox="0 100 900 500" aria-hidden="true">${SCENES[S.stage]}</svg><p style="margin-top:12px">${extra}${st().d} Sewa ${rm(rent())} sehari.</p><div class="foot"><button class="go" data-a="${S.stage===3?'help':'close'}">Teruskan</button></div>`)},
+  hire:v=>{const w=S.apply.find(w=>w.id==v);if(!w||S.staff.length>=CREW[S.stage])return;S.apply=S.apply.filter(x=>x!==w);S.staff.push(w);ding();save();render();toast(`${w.name} kini bekerja sebagai ${ROLES[w.role].n.toLowerCase()}.`)},
+  train:v=>{const w=S.staff.find(w=>w.id==v);if(!w||w.skill>4||S.money<pay(w)*4)return;spend(pay(w)*4,'ups');w.skill++;save();render();toast(`${w.name} kini ${w.skill} bintang.`)},
+  fire:v=>{const w=S.staff.find(w=>w.id==v);if(w)show(`<h2 id="dt">Berhentikan ${w.name}?</h2><p>Gaji hari ini, ${rm(pay(w))}, dibayar sekarang.</p><div class="foot"><button class="bad" data-a="fire2" data-v="${w.id}">Berhentikan</button><button data-a="close">Batal</button></div>`)},
+  fire2:v=>{const w=S.staff.find(w=>w.id==v);if(!w)return;S.money-=pay(w);S.log.ups+=pay(w);S.staff=S.staff.filter(x=>x!==w);hide();save();render()},
+  fup:k=>{const u=FUPS[k],c=u.c[S.fup[k]];if(!c||S.money<c||(k==='lini'&&S.lines.length>=st().lines))return;spend(c,'ups');S.fup[k]++;if(k==='lini')S.lines.push(newLine());save();render();toast(`${u.n} kini tahap ${S.fup[k]}.`)},
+  model:k=>{const c=MODELS[k].rd;if(S.models.includes(k)||S.money<c)return;spend(c,'ups');S.models.push(k);save();render();toast(`${TYPES[k].n} sedia dikeluarkan. Tetapkan pada satu barisan.`)},
+  line:i=>show(`<h2 id="dt">Barisan ${+i+1}</h2><p>Pilih model untuk dikeluarkan. Kerja pada unit semasa akan digugurkan, tetapi bahan dipulangkan.</p><div class="pick">${S.models.map(k=>`<button data-a="setline" data-v="${i}:${k}" aria-pressed="${S.lines[i].type===k}">${bike({type:k,color:'#2d63b8'})}${TYPES[k].n}<br>stok ${stockOf(k)}, dipesan ${S.orders.filter(o=>o.type===k).reduce((a,o)=>a+o.n,0)}</button>`).join('')}</div><div class="foot"><button data-a="close">Batal</button></div>`),
+  setline:v=>{const[i,k]=v.split(':'),l=S.lines[i];if(l.type!==k){if(l.on){const c=unitCost(l.type)*st().batch;S.money+=c;S.log.parts-=c}l.type=k;l.p=0;l.on=false}hide();save();render()},
+  mesin:i=>{if(S.lines[i].broken)startGame(pick(FACT),+i)},
+  take:v=>{const c=S.queue.find(c=>c.id==v);if(!c||S.orders.length>=5)return;S.queue=S.queue.filter(x=>x!==c);S.orders.push({...c.order,id:c.id,name:c.name});tab='rak';hide();beep(660);save();render()},
+  more:v=>{const c=S.queue.find(c=>c.id==v);if(!c||c.asked)return;c.asked=true;if(Math.random()<.25+S.rep*.1){c.order.pay=Math.round(c.order.pay*1.1/10)*10;cash();openDealer(c,'Baiklah, kami setuju dengan harga itu.')}else{bad();if(Math.random()<.35){hide();leave(c,0,`${c.name} membatalkan rundingan.`)}else openDealer(c,'Maaf, itu harga terbaik kami.')}},
+  ship:v=>{const o=S.orders.find(o=>o.id==v);if(!o||stockOf(o.type)<o.n)return;S.stock[o.type]-=o.n;S.orders=S.orders.filter(x=>x!==o);S.money+=o.pay;S.log.sales+=o.pay;S.log.sold+=o.n;rep(.07);cash();toast(`${o.n} unit dihantar kepada ${o.name}. Terima ${rm(o.pay)}.`);save();render()},
+  clear:k=>{const n=stockOf(k);if(!n)return;const p=n*unitCost(k);S.stock[k]=0;S.money+=p;S.log.sales+=p;S.log.sold+=n;cash();toast(`${n} unit dilelong, ${rm(p)}.`);save();render()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b.dataset.v)});
+
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(S&&!document.hidden){
+    const playing=!D.open||G; // dialog biasa menjeda masa, permainan mini tidak
+    if(playing&&S.phase==='buka')run(dt*(S.fast&&!G?2:1));
+    if(S.stage===4&&!S.won&&S.money>=JUTA&&!D.open)millionaire();
+    if(G)gameTick(dt)}
+  requestAnimationFrame(tick)}
+function run(dt){let dirty=false;S.t=Math.min(DAY,S.t+dt);if(fac()&&produce(dt))dirty=true;
+  if(S.t<DAY){S.next-=dt;if(S.next<=0){if(S.queue.length<4&&!(S.t>DAY*.92)){spawn();dirty=true}S.next=15/(1+(S.rep-3)*.15+(fac()?.3:S.up.papan*.22))*rnd(.7,1.3)}}
+  else if(S.queue.length){S.queue=[];dirty=true}
+  for(const c of S.queue)c.p-=dt;
+  const gone=S.queue.find(c=>c.p<=0);if(gone){bad();leave(gone,-.15,`${gone.name} hilang sabar dan pergi.`)}
+  const j=S.job;
+  if(j?.cust){j.cust.p-=dt;if(j.cust.p<=0){if(G)hide();toast(`${j.cust.name} tidak dapat tunggu lagi.`);bad();S.job=null;S.log.lost++;rep(-.2);dirty=true}}
+  if(S.staff.length&&crew(dt))dirty=true;
+  if(S.t>=DAY&&!S.job?.cust&&!G){S.job=null;endDay();return}
+  if(dirty)render();else live();
+  if((saveT+=dt)>2){saveT=0;save()}}
+
+/* ---------- Mula ---------- */
+function start(d){const s=d?.S||load();
+  if(s){S=s;render();if(S.phase==='tamat')report();else if(S.phase==='buka')menu()}
+  else{S=fresh('Kedai Basikal Jaya');render();intro()}
+  requestAnimationFrame(t=>{last=t;tick(t)})}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S?.seen?{S}:{});
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
