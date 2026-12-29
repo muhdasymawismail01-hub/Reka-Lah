@@ -44,10 +44,6 @@ npm start
 
 Kemudian buka http://localhost:8080. Tiada `npm install` dan tiada langkah build. Jangan buka `index.html` terus dengan klik dua kali; app tidak akan dimuatkan. Di Windows, jika arahan `python3` tidak dijumpai, jalankan `python -m http.server 8080`.
 
-### Game Jutawan Basikal
-
-Folder `basikal/` ialah game berasingan: bermula membaiki basikal di depan rumah sehingga memiliki kilang. Selepas `npm start`, buka http://localhost:8080/basikal/.
-
 ### Ujian
 
 ```
